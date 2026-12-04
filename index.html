@@ -1,0 +1,2808 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>심야 편의점 진상 손님</title>
+    <meta
+      name="description"
+      content="90년대 레트로 도트 감성 심야 편의점 카운터에서 손님 서류의 모순을 찾아 승인·거절하고 시급과 벌금을 정산하는 웹 게임"
+    />
+    <meta property="og:title" content="심야 편의점 진상 손님" />
+    <meta
+      property="og:description"
+      content="90년대 레트로 도트 감성 심야 편의점 카운터에서 손님 서류의 모순을 찾아 승인·거절하고 시급과 벌금을 정산하는 웹 게임"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap"
+    />
+    <style>
+      :root {
+        --bg-night: #0b1120;
+        --bg-counter: #131c31;
+        --surface-panel: #1a2640;
+        --surface-paper: #f4f1ea;
+        --surface-paper-muted: #e6e0d3;
+        --border-pixel: #050811;
+        --border-subtle: #2c3b5e;
+        --text-light: #f1f5f9;
+        --text-muted: #94a3b8;
+        --text-ink: #111827;
+        --text-ink-muted: #4b5563;
+        --accent-mint: #10b981;
+        --accent-mint-dark: #047857;
+        --accent-red: #ef4444;
+        --accent-red-dark: #b91c1c;
+        --accent-amber: #f59e0b;
+        --accent-blue: #38bdf8;
+        --font-pixel: "Galmuri11", "Galmuri9", "Noto Sans KR", sans-serif;
+        --font-body: "Noto Sans KR", sans-serif;
+        --font-mono: "IBM Plex Mono", "Galmuri11", monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background-color: var(--bg-night);
+        color: var(--text-light);
+        font-family: var(--font-body);
+        line-height: 1.4;
+      }
+
+      body {
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+        background-size: 24px 24px;
+      }
+
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: repeating-linear-gradient(
+          to bottom,
+          transparent 0px,
+          transparent 2px,
+          rgba(0, 0, 0, 0.14) 3px,
+          rgba(0, 0, 0, 0.14) 4px
+        );
+        z-index: 50;
+      }
+
+      /* 정답·오답 화면 테두리 빛 오버레이 */
+      .screen-glow {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        z-index: 60;
+        transition: opacity 0.16s ease;
+      }
+
+      .screen-glow.correct {
+        opacity: 1;
+        box-shadow:
+          inset 0 0 42px 10px rgba(16, 185, 129, 0.78),
+          inset 0 0 0 4px #10b981;
+      }
+
+      .screen-glow.wrong {
+        opacity: 1;
+        box-shadow:
+          inset 0 0 46px 12px rgba(239, 68, 68, 0.82),
+          inset 0 0 0 4px #ef4444;
+      }
+
+      @keyframes shake-hit {
+        0%,
+        100% {
+          transform: translateX(0);
+        }
+        25% {
+          transform: translateX(-4px);
+        }
+        75% {
+          transform: translateX(4px);
+        }
+      }
+
+      .app-shell.shake {
+        animation: shake-hit 0.22s ease;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        body::after {
+          display: none;
+        }
+        * {
+          animation-duration: 0.001ms !important;
+          transition-duration: 0.001ms !important;
+        }
+      }
+
+      .num {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .pixel-font {
+        font-family: var(--font-pixel);
+      }
+
+      .app-shell {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 10px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      @media (min-width: 961px) and (min-height: 640px) {
+        .app-shell {
+          height: 100dvh;
+          max-height: 100dvh;
+          overflow: hidden;
+        }
+      }
+
+      /* 상단 상태 HUD */
+      .hud-bar {
+        background-color: var(--bg-counter);
+        border: 3px solid var(--border-pixel);
+        box-shadow: 4px 4px 0 var(--border-pixel);
+        padding: 8px 14px 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .hud-top-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 18px;
+      }
+
+      .hud-brand {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+
+      .hud-title {
+        margin: 0;
+        font-family: var(--font-pixel);
+        font-size: 1.05rem;
+        color: var(--accent-amber);
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+      }
+
+      .hud-meta {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+
+      .hud-right {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .hud-stats {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .hud-stat {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .hud-stat-label {
+        font-size: 0.68rem;
+        color: var(--text-muted);
+      }
+
+      .hud-stat-value {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.96rem;
+        font-weight: 700;
+        color: var(--text-light);
+        white-space: nowrap;
+      }
+
+      .hud-stat-value.day {
+        color: var(--accent-amber);
+      }
+
+      .hud-stat-value.wage {
+        color: var(--accent-mint);
+      }
+
+      .hud-stat-value.fine {
+        color: var(--accent-red);
+      }
+
+      .hud-stat-value.timer-warn {
+        color: var(--accent-amber);
+      }
+
+      .hud-stat-value.timer-danger {
+        color: var(--accent-red);
+      }
+
+      .btn-mute {
+        appearance: none;
+        background-color: var(--surface-panel);
+        color: var(--text-light);
+        border: 2px solid var(--border-pixel);
+        box-shadow: 2px 2px 0 var(--border-pixel);
+        padding: 6px 10px;
+        min-height: 36px;
+        font-family: var(--font-pixel);
+        font-size: 0.78rem;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .btn-mute.muted {
+        color: var(--text-muted);
+        background-color: #0e1628;
+      }
+
+      .btn-mute:focus-visible {
+        outline: 2px solid var(--accent-amber);
+        outline-offset: 2px;
+      }
+
+      .timer-track {
+        width: 100%;
+        height: 5px;
+        background-color: #080d1a;
+        border: 1px solid var(--border-subtle);
+        overflow: hidden;
+      }
+
+      .timer-fill {
+        height: 100%;
+        width: 100%;
+        background-color: var(--accent-mint);
+        transition: width 0.25s linear, background-color 0.2s ease;
+      }
+
+      .timer-fill.warn {
+        background-color: var(--accent-amber);
+      }
+
+      .timer-fill.danger {
+        background-color: var(--accent-red);
+      }
+
+      /* 오늘의 근무 규칙 패널 */
+      .rules-panel {
+        background-color: var(--surface-panel);
+        border: 2px solid var(--border-subtle);
+        padding: 8px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .rules-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px 14px;
+        padding-bottom: 4px;
+        border-bottom: 1px dashed var(--border-subtle);
+      }
+
+      .rules-title {
+        margin: 0;
+        font-family: var(--font-pixel);
+        font-size: 0.88rem;
+        color: var(--accent-amber);
+      }
+
+      .rules-meta {
+        font-size: 0.76rem;
+        color: var(--text-muted);
+      }
+
+      .rules-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+        gap: 6px 12px;
+        font-size: 0.77rem;
+        line-height: 1.35;
+      }
+
+      .rule-item {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .rule-item.is-new strong {
+        color: var(--accent-amber);
+      }
+
+      .rule-item strong {
+        font-family: var(--font-pixel);
+        font-size: 0.74rem;
+        color: var(--accent-blue);
+      }
+
+      .rule-item span {
+        color: var(--text-light);
+      }
+
+      /* 메인 2열 작업 공간 */
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(310px, 0.95fr) minmax(390px, 1.45fr);
+        gap: 12px;
+        align-items: stretch;
+        flex: 1;
+        min-height: 0;
+      }
+
+      @media (max-width: 960px) {
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .panel {
+        background-color: var(--bg-counter);
+        border: 3px solid var(--border-pixel);
+        box-shadow: 4px 4px 0 var(--border-pixel);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        min-height: 0;
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        padding-bottom: 6px;
+        border-bottom: 2px dashed var(--border-subtle);
+        flex-shrink: 0;
+      }
+
+      .panel-title {
+        margin: 0;
+        font-family: var(--font-pixel);
+        font-size: 0.95rem;
+        color: var(--text-light);
+      }
+
+      .panel-sub {
+        font-size: 0.76rem;
+        color: var(--text-muted);
+      }
+
+      /* 좌측: 손님 이미지 + 관찰표 */
+      .customer-card {
+        background-color: var(--surface-panel);
+        border: 2px solid var(--border-subtle);
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .customer-headline {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .customer-name {
+        margin: 0;
+        font-family: var(--font-pixel);
+        font-size: 1.08rem;
+        color: var(--accent-blue);
+      }
+
+      .customer-request-type {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--accent-amber);
+      }
+
+      .customer-visual-row {
+        display: grid;
+        grid-template-columns: 100px 1fr;
+        gap: 10px;
+        align-items: start;
+      }
+
+      @media (max-width: 520px) {
+        .customer-visual-row {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* 이미지 및 어두운 카드 폴백 */
+      .media-slot {
+        position: relative;
+        width: 100px;
+        height: 100px;
+        background-color: #070b14;
+        border: 2px solid var(--border-pixel);
+        box-shadow: 2px 2px 0 var(--border-pixel);
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+
+      .media-slot.id-mini {
+        width: 46px;
+        height: 46px;
+      }
+
+      .media-slot.id-zoom {
+        width: 124px;
+        height: 124px;
+      }
+
+      .media-slot img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        image-rendering: pixelated;
+      }
+
+      .dark-fallback {
+        width: 100%;
+        height: 100%;
+        background-color: #070b14;
+        background-image: repeating-linear-gradient(
+          -45deg,
+          #070b14,
+          #070b14 6px,
+          #0e1526 6px,
+          #0e1526 12px
+        );
+        color: var(--text-muted);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 4px;
+        gap: 2px;
+      }
+
+      .dark-fallback-title {
+        font-family: var(--font-pixel);
+        font-size: 0.68rem;
+        color: #cbd5e1;
+      }
+
+      .dark-fallback-sub {
+        font-size: 0.6rem;
+        color: #64748b;
+        line-height: 1.2;
+      }
+
+      .spec-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.79rem;
+      }
+
+      .spec-table th,
+      .spec-table td {
+        padding: 3px 5px;
+        border-bottom: 1px solid var(--border-subtle);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      .spec-table tr:last-child th,
+      .spec-table tr:last-child td {
+        border-bottom: none;
+      }
+
+      .spec-table th {
+        width: 64px;
+        color: var(--text-muted);
+        font-weight: 500;
+      }
+
+      .spec-table td {
+        color: var(--text-light);
+        font-weight: 500;
+      }
+
+      /* 말풍선 */
+      .dialogue-box {
+        background-color: var(--surface-paper);
+        color: var(--text-ink);
+        border: 2px solid var(--border-pixel);
+        box-shadow: 3px 3px 0 var(--border-pixel);
+        padding: 8px 12px;
+        flex-shrink: 0;
+      }
+
+      .dialogue-label {
+        font-family: var(--font-pixel);
+        font-size: 0.72rem;
+        color: var(--text-ink-muted);
+        margin-bottom: 2px;
+      }
+
+      .dialogue-text {
+        margin: 0;
+        font-size: 0.87rem;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+
+      /* 구매 요청 품목표 */
+      .basket-box {
+        background-color: #0e1628;
+        border: 2px solid var(--border-subtle);
+        padding: 8px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: auto;
+      }
+
+      .basket-title {
+        font-family: var(--font-pixel);
+        font-size: 0.8rem;
+        color: var(--accent-amber);
+      }
+
+      .basket-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .basket-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+        font-size: 0.83rem;
+        padding-bottom: 4px;
+        border-bottom: 1px dashed var(--border-subtle);
+      }
+
+      .basket-item:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+
+      .item-kind {
+        font-size: 0.73rem;
+        color: var(--accent-amber);
+        margin-left: 5px;
+        font-weight: 700;
+      }
+
+      .item-kind.normal {
+        color: var(--text-muted);
+      }
+
+      .basket-total {
+        display: flex;
+        justify-content: space-between;
+        padding-top: 6px;
+        border-top: 2px solid var(--border-subtle);
+        font-weight: 700;
+        font-size: 0.86rem;
+      }
+
+      /* 우측: 서류 3종(신분증, 쿠폰, 영수증) 한눈에 보기 */
+      .docs-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        flex: 1;
+        min-height: 0;
+        align-items: stretch;
+      }
+
+      @media (max-width: 1120px) {
+        .docs-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 780px) {
+        .docs-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .doc-card {
+        background-color: var(--surface-paper);
+        color: var(--text-ink);
+        border: 2px solid var(--border-pixel);
+        box-shadow: 3px 3px 0 var(--border-pixel);
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-height: 0;
+        text-align: left;
+        font-family: inherit;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+      }
+
+      .doc-card.clickable {
+        cursor: pointer;
+      }
+
+      .doc-card.clickable:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: 5px 5px 0 var(--border-pixel);
+      }
+
+      .doc-card.clickable:focus-visible {
+        outline: 3px solid var(--accent-amber);
+        outline-offset: 2px;
+      }
+
+      .doc-card.empty {
+        background-color: #162036;
+        color: var(--text-muted);
+        border: 2px dashed var(--border-subtle);
+        box-shadow: none;
+        justify-content: space-between;
+        cursor: default;
+      }
+
+      .doc-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding-bottom: 4px;
+        border-bottom: 2px solid var(--text-ink);
+        gap: 6px;
+        width: 100%;
+        flex-shrink: 0;
+      }
+
+      .doc-card.empty .doc-header {
+        border-bottom-color: var(--border-subtle);
+      }
+
+      .doc-type {
+        font-family: var(--font-pixel);
+        font-size: 0.86rem;
+        font-weight: 700;
+      }
+
+      .doc-status {
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: var(--text-ink-muted);
+      }
+
+      .doc-card.empty .doc-status {
+        color: var(--text-muted);
+      }
+
+      .doc-id-top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding-bottom: 5px;
+        border-bottom: 1px dotted #cbd5e1;
+        flex-shrink: 0;
+      }
+
+      .doc-rows {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 0.78rem;
+        width: 100%;
+      }
+
+      .doc-row {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        padding-bottom: 4px;
+        border-bottom: 1px dotted #cbd5e1;
+      }
+
+      .doc-row:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+
+      .doc-key {
+        font-size: 0.68rem;
+        color: var(--text-ink-muted);
+      }
+
+      .doc-val {
+        font-weight: 700;
+        color: var(--text-ink);
+        word-break: keep-all;
+      }
+
+      .doc-val.warn-val {
+        color: var(--accent-red-dark);
+      }
+
+      .doc-zoom-hint {
+        margin-top: auto;
+        padding-top: 4px;
+        border-top: 1px dashed #cbd5e1;
+        font-family: var(--font-pixel);
+        font-size: 0.68rem;
+        color: #1d4ed8;
+        text-align: right;
+      }
+
+      .doc-empty-note {
+        margin: auto 0;
+        text-align: center;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        padding: 12px 6px;
+      }
+
+      /* 하단 고정 슬롯: 판정 버튼 또는 피드백 표시 */
+      .decision-footer {
+        flex-shrink: 0;
+        margin-top: auto;
+      }
+
+      .action-bar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .btn {
+        appearance: none;
+        border: 3px solid var(--border-pixel);
+        box-shadow: 4px 4px 0 var(--border-pixel);
+        padding: 10px 14px;
+        min-height: 48px;
+        font-family: var(--font-pixel);
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        color: #ffffff;
+        transition: transform 0.1s ease, box-shadow 0.1s ease, opacity 0.15s ease;
+        white-space: nowrap;
+      }
+
+      .btn:hover:not(:disabled) {
+        transform: translate(-1px, -1px);
+        box-shadow: 5px 5px 0 var(--border-pixel);
+      }
+
+      .btn:active:not(:disabled) {
+        transform: translate(3px, 3px);
+        box-shadow: 1px 1px 0 var(--border-pixel);
+      }
+
+      .btn:focus-visible {
+        outline: 3px solid var(--accent-amber);
+        outline-offset: 2px;
+      }
+
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .btn-approve {
+        background-color: var(--accent-mint-dark);
+      }
+
+      .btn-reject {
+        background-color: var(--accent-red-dark);
+      }
+
+      .btn-next {
+        background-color: #1d4ed8;
+        font-size: 0.85rem;
+        min-height: 36px;
+        padding: 6px 12px;
+      }
+
+      .btn-primary-day {
+        background-color: var(--accent-mint-dark);
+        color: #ffffff;
+        width: 100%;
+      }
+
+      .btn-restart {
+        background-color: var(--accent-amber);
+        color: var(--text-ink);
+        width: 100%;
+      }
+
+      .btn-close-modal {
+        background-color: #1e293b;
+        color: #ffffff;
+        min-height: 40px;
+        padding: 6px 14px;
+        font-size: 0.86rem;
+      }
+
+      .btn-shortcut {
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        opacity: 0.85;
+        margin-left: 6px;
+      }
+
+      /* 판정 피드백 박스 */
+      .feedback-box {
+        border: 3px solid var(--border-pixel);
+        padding: 10px 14px;
+        display: none;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .feedback-box.visible {
+        display: flex;
+      }
+
+      .feedback-box.correct {
+        background-color: #064e3b;
+        color: #ecfdf5;
+      }
+
+      .feedback-box.wrong {
+        background-color: #7f1d1d;
+        color: #fef2f2;
+      }
+
+      .feedback-top {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+      }
+
+      .feedback-verdict {
+        font-family: var(--font-pixel);
+        font-size: 0.96rem;
+        font-weight: 700;
+      }
+
+      .feedback-delta {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.84rem;
+        font-weight: 700;
+      }
+
+      .feedback-reason {
+        margin: 0;
+        font-size: 0.83rem;
+        line-height: 1.4;
+      }
+
+      .feedback-footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .feedback-timer {
+        font-size: 0.76rem;
+        opacity: 0.9;
+      }
+
+      /* 서류 확대 보기 모달 */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background-color: rgba(5, 8, 17, 0.82);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        z-index: 40;
+      }
+
+      .modal-backdrop.open {
+        display: flex;
+      }
+
+      .modal-sheet {
+        background-color: var(--surface-paper);
+        color: var(--text-ink);
+        border: 4px solid var(--border-pixel);
+        box-shadow: 8px 8px 0 var(--border-pixel);
+        max-width: 560px;
+        width: 100%;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding-bottom: 8px;
+        border-bottom: 3px solid var(--text-ink);
+      }
+
+      .modal-title {
+        margin: 0;
+        font-family: var(--font-pixel);
+        font-size: 1.15rem;
+      }
+
+      .modal-body {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .modal-id-layout {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+
+      .modal-rows {
+        flex: 1;
+        min-width: 220px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .modal-row {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding-bottom: 6px;
+        border-bottom: 1px dashed #94a3b8;
+      }
+
+      .modal-row:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+
+      .modal-key {
+        font-size: 0.78rem;
+        color: var(--text-ink-muted);
+      }
+
+      .modal-val {
+        font-size: 1.02rem;
+        font-weight: 700;
+        color: var(--text-ink);
+      }
+
+      /* 일일 정산 & 최종 정산 화면 */
+      .result-screen {
+        display: none;
+        max-width: 780px;
+        width: 100%;
+        margin: 0 auto;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .result-screen.visible {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        justify-content: center;
+      }
+
+      .receipt-card {
+        background-color: var(--surface-paper);
+        color: var(--text-ink);
+        border: 3px solid var(--border-pixel);
+        box-shadow: 6px 6px 0 var(--border-pixel);
+        padding: 18px 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        max-height: calc(100dvh - 130px);
+      }
+
+      .receipt-head {
+        text-align: center;
+        padding-bottom: 10px;
+        border-bottom: 2px dashed var(--text-ink);
+        flex-shrink: 0;
+      }
+
+      .receipt-store {
+        margin: 0 0 2px;
+        font-family: var(--font-pixel);
+        font-size: 1.2rem;
+      }
+
+      .receipt-outcome {
+        margin: 6px 0 0;
+        font-family: var(--font-pixel);
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
+
+      .receipt-outcome.pass {
+        color: var(--accent-mint-dark);
+      }
+
+      .receipt-outcome.fail {
+        color: var(--accent-red-dark);
+      }
+
+      .receipt-rows {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px 18px;
+        font-size: 0.88rem;
+        flex-shrink: 0;
+      }
+
+      @media (max-width: 640px) {
+        .receipt-rows {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .receipt-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding-bottom: 4px;
+        border-bottom: 1px dotted #cbd5e1;
+      }
+
+      .receipt-row.total {
+        grid-column: 1 / -1;
+        margin-top: 2px;
+        padding-top: 8px;
+        padding-bottom: 0;
+        border-bottom: none;
+        border-top: 2px solid var(--text-ink);
+        font-family: var(--font-pixel);
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
+
+      .receipt-next-rule {
+        background-color: #fef3c7;
+        border: 2px solid #d97706;
+        padding: 8px 12px;
+        font-size: 0.82rem;
+        color: #78350f;
+        flex-shrink: 0;
+      }
+
+      .receipt-log-title {
+        margin: 0;
+        padding-top: 8px;
+        border-top: 2px dashed var(--text-ink-muted);
+        font-family: var(--font-pixel);
+        font-size: 0.88rem;
+        flex-shrink: 0;
+      }
+
+      .log-list {
+        list-style: none;
+        margin: 0;
+        padding: 0 4px 0 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        overflow-y: auto;
+        min-height: 80px;
+        flex: 1;
+      }
+
+      .log-item {
+        background-color: var(--surface-paper-muted);
+        border: 1px solid #cbd5e1;
+        padding: 8px 10px;
+        font-size: 0.8rem;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .log-item-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        font-weight: 700;
+      }
+
+      .log-ok {
+        color: var(--accent-mint-dark);
+      }
+
+      .log-err {
+        color: var(--accent-red-dark);
+      }
+
+      .result-actions {
+        display: flex;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .record-strip {
+        background-color: var(--bg-counter);
+        border: 2px solid var(--border-subtle);
+        padding: 8px 14px;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 6px 14px;
+        flex-shrink: 0;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="screen-glow" id="screen-glow" aria-hidden="true"></div>
+
+    <div class="app-shell" id="app-shell">
+      <header class="hud-bar">
+        <div class="hud-top-row">
+          <div class="hud-brand">
+            <h1 class="hud-title">별빛편의점 야간근무</h1>
+            <div class="hud-meta">Day 1~3 야간 알바 생존 게임</div>
+          </div>
+          <div class="hud-right">
+            <div class="hud-stats">
+              <div class="hud-stat">
+                <span class="hud-stat-label">근무 일차</span>
+                <span class="hud-stat-value day" id="hud-day">Day 1 / 3</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-stat-label">오늘 손님</span>
+                <span class="hud-stat-value" id="hud-progress">1 / 4</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-stat-label">제한 시간</span>
+                <span class="hud-stat-value" id="hud-timer">30초</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-stat-label">현재 시급</span>
+                <span class="hud-stat-value wage" id="hud-wage">10,000원</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-stat-label">오늘 벌금</span>
+                <span class="hud-stat-value fine" id="hud-fine">0원</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-stat-label">정답 / 오답</span>
+                <span class="hud-stat-value" id="hud-score">0 / 0</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-mute"
+              id="btn-mute"
+              aria-pressed="false"
+            >
+              소리: 켬
+            </button>
+          </div>
+        </div>
+        <div class="timer-track" aria-hidden="true">
+          <div class="timer-fill" id="timer-fill"></div>
+        </div>
+      </header>
+
+      <section class="rules-panel" id="rules-panel" aria-label="오늘의 근무 규칙">
+        <div class="rules-header">
+          <h2 class="rules-title" id="rules-title">Day 1 오늘의 근무 규칙 (3개)</h2>
+          <span class="rules-meta">
+            지점: 별빛편의점 역삼야간점 · 오늘 날짜: <span class="num">2026.12.03</span> · 정답 시급 +1,000원 / 오답 시급 -1,000원·벌금 +15,000원
+          </span>
+        </div>
+        <div class="rules-grid" id="rules-grid"></div>
+      </section>
+
+      <main class="workspace" id="play-workspace">
+        <section class="panel" aria-label="손님 카운터">
+          <div class="panel-header">
+            <h2 class="panel-title">카운터 손님</h2>
+            <span class="panel-sub" id="customer-counter-label">Day 1 · 손님 #1</span>
+          </div>
+
+          <div class="customer-card">
+            <div class="customer-headline">
+              <h3 class="customer-name" id="customer-name">-</h3>
+              <span class="customer-request-type" id="customer-intent">-</span>
+            </div>
+
+            <div class="customer-visual-row">
+              <div class="media-slot" id="customer-portrait-slot"></div>
+              <table class="spec-table" aria-label="손님 실물 인상 관찰표">
+                <tbody>
+                  <tr>
+                    <th scope="row">실물 인상</th>
+                    <td id="obs-build">-</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">머리 모양</th>
+                    <td id="obs-hair">-</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">안경 착용</th>
+                    <td id="obs-glasses">-</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">복장/특징</th>
+                    <td id="obs-outfit">-</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="dialogue-box">
+            <div class="dialogue-label">손님 요청 말풍선</div>
+            <p class="dialogue-text" id="customer-dialogue">-</p>
+          </div>
+
+          <div class="basket-box">
+            <div class="basket-title">계산대 위 물품 및 요청 내역</div>
+            <ul class="basket-list" id="basket-list"></ul>
+            <div class="basket-total">
+              <span>청구 / 요청 금액</span>
+              <span class="num" id="basket-total">0원</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="서류 검사 책상">
+          <div class="panel-header">
+            <h2 class="panel-title">제출 서류 대조</h2>
+            <span class="panel-sub">서류를 클릭하면 확대해서 자세히 볼 수 있습니다</span>
+          </div>
+
+          <div class="docs-grid">
+            <article class="doc-card" id="doc-id"></article>
+            <article class="doc-card" id="doc-coupon"></article>
+            <article class="doc-card" id="doc-receipt"></article>
+          </div>
+
+          <div class="decision-footer">
+            <div class="feedback-box" id="feedback-box" aria-live="polite">
+              <div class="feedback-top">
+                <span class="feedback-verdict" id="feedback-verdict">-</span>
+                <span class="feedback-delta" id="feedback-delta">-</span>
+              </div>
+              <p class="feedback-reason" id="feedback-reason">-</p>
+              <div class="feedback-footer">
+                <span class="feedback-timer" id="feedback-timer">잠시 후 다음 손님이 입장합니다...</span>
+                <button type="button" class="btn btn-next" id="btn-next-now">
+                  바로 다음 손님
+                </button>
+              </div>
+            </div>
+
+            <div class="action-bar" id="action-bar">
+              <button type="button" class="btn btn-approve" id="btn-approve">
+                승인<span class="btn-shortcut">[A]</span>
+              </button>
+              <button type="button" class="btn btn-reject" id="btn-reject">
+                거절<span class="btn-shortcut">[R]</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <section class="result-screen" id="result-screen" aria-label="근무 정산 결과">
+        <div class="receipt-card">
+          <div class="receipt-head">
+            <h2 class="receipt-store" id="result-store-title">별빛편의점 Day 1 정산 영수증</h2>
+            <div class="num" style="font-size: 0.8rem; color: #4b5563" id="result-subtitle">
+              근무일자 2026.12.03 · 야간 6시간 기준
+            </div>
+            <div class="receipt-outcome" id="result-outcome">-</div>
+          </div>
+
+          <div class="receipt-rows">
+            <div class="receipt-row">
+              <span>오늘 판정 기록</span>
+              <span class="num" id="result-accuracy">-</span>
+            </div>
+            <div class="receipt-row">
+              <span>확정 시급</span>
+              <span class="num" id="result-wage">-</span>
+            </div>
+            <div class="receipt-row">
+              <span>오늘 기본 급여 (시급 × 6시간)</span>
+              <span class="num" id="result-gross">-</span>
+            </div>
+            <div class="receipt-row">
+              <span>오늘 오판 벌금 차감</span>
+              <span class="num" id="result-fine">-</span>
+            </div>
+            <div class="receipt-row">
+              <span>누적 총 순수익</span>
+              <span class="num" id="result-cumulative">-</span>
+            </div>
+            <div class="receipt-row total">
+              <span>오늘 실수령액</span>
+              <span class="num" id="result-net">-</span>
+            </div>
+          </div>
+
+          <div class="receipt-next-rule hidden" id="result-next-rule"></div>
+
+          <h3 class="receipt-log-title">오늘 손님별 판정 복기</h3>
+          <ul class="log-list" id="result-log-list"></ul>
+
+          <div class="result-actions" id="result-actions">
+            <button type="button" class="btn btn-primary-day hidden" id="btn-next-day">
+              다음 일차 출근하기
+            </button>
+            <button type="button" class="btn btn-restart" id="btn-restart">
+              Day 1부터 다시 시작
+            </button>
+          </div>
+        </div>
+
+        <div class="record-strip" id="record-strip">
+          <span>내 브라우저 저장 기록 (localStorage)</span>
+          <span class="num" id="record-best">최고 누적 수익: 기록 없음</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- 서류 확대 보기 모달 -->
+    <div
+      class="modal-backdrop"
+      id="doc-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+    >
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <h2 class="modal-title" id="modal-title">서류 상세 보기</h2>
+          <button type="button" class="btn btn-close-modal" id="btn-close-modal">
+            닫기 [ESC]
+          </button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        // =========================================================
+        // 상단 이미지 설정 (ASSETS)
+        // 각 항목에 이미지 경로(URL, 파일 경로, 또는 base64)를 넣으면 <img>로 표시되고,
+        // 빈 문자열("")로 두거나 불러오기에 실패하면 어두운 기본 카드가 표시됩니다.
+        // =========================================================
+        const ASSETS = {
+          "customer1": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMwZjFlMzYiLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMWUzYTVmIi8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMxZTNhNWYiLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjMWYyOTM3Ii8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjMWYyOTM3Ii8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjMzc0MTUxIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMzc0MTUxIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMzc0MTUxIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSI5IiB5PSI2IiB3aWR0aD0iMTQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEwIiB5PSI1IiB3aWR0aD0iMTIiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjkiIHk9IjkiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIyMSIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciIGZpbGwtb3BhY2l0eT0iMC45NSIvPjxyZWN0IHg9IjE3IiB5PSIxMyIgd2lkdGg9IjQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIgZmlsbC1vcGFjaXR5PSIwLjk1Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZTBmMmZlIiBmaWxsLW9wYWNpdHk9IjAuNDUiLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC40NSIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIxIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIiIHk9IjI1IiB3aWR0aD0iMyIgaGVpZ2h0PSI2IiBmaWxsPSIjZjU5ZTBiIi8+PHJlY3QgeD0iMiIgeT0iMjUiIHdpZHRoPSIzIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGZhZmMiLz48L3N2Zz4=",
+          "idPhoto1": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiNjYmQ1ZTEiLz48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIGZpbGw9IiNkYmVhZmUiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMCIgeT0iMzEiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjMWYyOTM3Ii8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjMWYyOTM3Ii8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSI5IiB5PSI2IiB3aWR0aD0iMTQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEwIiB5PSI1IiB3aWR0aD0iMTIiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjkiIHk9IjkiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIyMSIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciIGZpbGwtb3BhY2l0eT0iMC45NSIvPjxyZWN0IHg9IjE3IiB5PSIxMyIgd2lkdGg9IjQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIgZmlsbC1vcGFjaXR5PSIwLjk1Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZTBmMmZlIiBmaWxsLW9wYWNpdHk9IjAuNDUiLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC40NSIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIxIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjwvc3ZnPg==",
+          "customer2": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMxNDIxM2QiLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMjQzYjZiIi8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMyNDNiNmIiLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjZDZjN2IyIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjZDZjN2IyIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjZjVmNWY0Ii8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVmNWY0Ii8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVmNWY0Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiBmaWxsPSIjNzgzNTBmIi8+PHJlY3QgeD0iMTAiIHk9IjkiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2Y2ZDBiMSIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iMjIiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iOSIgeT0iNiIgd2lkdGg9IjE0IiBoZWlnaHQ9IjQiIGZpbGw9IiM3ODM1MGYiLz48cmVjdCB4PSIxMCIgeT0iNSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEiIGZpbGw9IiM3ODM1MGYiLz48cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzc4MzUwZiIvPjxyZWN0IHg9IjIxIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzc4MzUwZiIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48cmVjdCB4PSIyIiB5PSIyMiIgd2lkdGg9IjMiIGhlaWdodD0iOSIgZmlsbD0iIzdmMWQxZCIvPjxyZWN0IHg9IjMiIHk9IjIwIiB3aWR0aD0iMSIgaGVpZ2h0PSIyIiBmaWxsPSIjN2YxZDFkIi8+PHJlY3QgeD0iMiIgeT0iMjUiIHdpZHRoPSIzIiBoZWlnaHQ9IjIiIGZpbGw9IiNmNGYxZWEiLz48L3N2Zz4=",
+          "idPhoto2": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiNjYmQ1ZTEiLz48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIGZpbGw9IiNkYmVhZmUiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMCIgeT0iMzEiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjZDZjN2IyIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjZDZjN2IyIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiBmaWxsPSIjNzgzNTBmIi8+PHJlY3QgeD0iMTAiIHk9IjkiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2Y2ZDBiMSIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iMjIiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iOSIgeT0iNiIgd2lkdGg9IjE0IiBoZWlnaHQ9IjQiIGZpbGw9IiM3ODM1MGYiLz48cmVjdCB4PSIxMCIgeT0iNSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEiIGZpbGw9IiM3ODM1MGYiLz48cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzc4MzUwZiIvPjxyZWN0IHg9IjIxIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzc4MzUwZiIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48L3N2Zz4=",
+          "customer3": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMxMTFiMmUiLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMxZTI5M2IiLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjNjQ3NDhiIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjNjQ3NDhiIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVjYmIwIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZjVjYmIwIi8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmNWNiYjAiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmNWNiYjAiLz48cmVjdCB4PSI5IiB5PSI2IiB3aWR0aD0iMTQiIGhlaWdodD0iNiIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjEwIiB5PSI1IiB3aWR0aD0iMTIiIGhlaWdodD0iMSIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjEwIiB5PSIxMiIgd2lkdGg9IjMiIGhlaWdodD0iMSIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjE1IiB5PSIxMiIgd2lkdGg9IjQiIGhlaWdodD0iMSIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjkiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSI0IiBmaWxsPSIjMGYxNzJhIi8+PHJlY3QgeD0iMjIiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSI0IiBmaWxsPSIjMGYxNzJhIi8+PHJlY3QgeD0iMTIiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTgiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxNSIgeT0iMTYiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMwMDAwMDAiIGZpbGwtb3BhY2l0eT0iMC4xOCIvPjxyZWN0IHg9IjE0IiB5PSIxOCIgd2lkdGg9IjQiIGhlaWdodD0iMSIgZmlsbD0iI2I0NTMwOSIvPjxyZWN0IHg9IjIiIHk9IjI2IiB3aWR0aD0iMyIgaGVpZ2h0PSI1IiBmaWxsPSIjZGMyNjI2Ii8+PHJlY3QgeD0iMiIgeT0iMjYiIHdpZHRoPSIzIiBoZWlnaHQ9IjIiIGZpbGw9IiNmOGZhZmMiLz48L3N2Zz4=",
+          "idPhoto3": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiNjYmQ1ZTEiLz48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIGZpbGw9IiNkYmVhZmUiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMCIgeT0iMzEiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjNjQ3NDhiIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjNjQ3NDhiIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjY2JkNWUxIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjY2JkNWUxIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjY2JkNWUxIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVjYmIwIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZjVjYmIwIi8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmNWNiYjAiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmNWNiYjAiLz48cmVjdCB4PSI5IiB5PSI2IiB3aWR0aD0iMTQiIGhlaWdodD0iNiIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjEwIiB5PSI1IiB3aWR0aD0iMTIiIGhlaWdodD0iMSIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjEwIiB5PSIxMiIgd2lkdGg9IjMiIGhlaWdodD0iMSIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjE1IiB5PSIxMiIgd2lkdGg9IjQiIGhlaWdodD0iMSIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjkiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSI0IiBmaWxsPSIjMGYxNzJhIi8+PHJlY3QgeD0iMjIiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSI0IiBmaWxsPSIjMGYxNzJhIi8+PHJlY3QgeD0iMTIiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTgiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxNSIgeT0iMTYiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMwMDAwMDAiIGZpbGwtb3BhY2l0eT0iMC4xOCIvPjxyZWN0IHg9IjE0IiB5PSIxOCIgd2lkdGg9IjQiIGhlaWdodD0iMSIgZmlsbD0iI2I0NTMwOSIvPjwvc3ZnPg==",
+          "customer4": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMxYTE0MjgiLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMmUxZjQ3Ii8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMyZTFmNDciLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjMTgxODFiIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTgxODFiIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjNTI1MjViIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjNTI1MjViIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjNTI1MjViIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjJjNGEyIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZjJjNGEyIi8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmMmM0YTIiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmMmM0YTIiLz48cmVjdCB4PSI5IiB5PSI1IiB3aWR0aD0iMTQiIGhlaWdodD0iNSIgZmlsbD0iI2ZhY2MxNSIvPjxyZWN0IHg9IjEwIiB5PSI0IiB3aWR0aD0iMyIgaGVpZ2h0PSIyIiBmaWxsPSIjZmFjYzE1Ii8+PHJlY3QgeD0iMTUiIHk9IjMiIHdpZHRoPSIzIiBoZWlnaHQ9IjMiIGZpbGw9IiNmYWNjMTUiLz48cmVjdCB4PSIxOSIgeT0iNCIgd2lkdGg9IjMiIGhlaWdodD0iMiIgZmlsbD0iI2ZhY2MxNSIvPjxyZWN0IHg9IjkiIHk9IjkiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNmYWNjMTUiLz48cmVjdCB4PSIyMSIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iI2ZhY2MxNSIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48cmVjdCB4PSIxOSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzZjFkMGIiLz48cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiM5M2M1ZmQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjE3IiB5PSIxMyIgd2lkdGg9IjQiIGhlaWdodD0iNCIgZmlsbD0iIzkzYzVmZCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMzUiLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzkzYzVmZCIvPjxyZWN0IHg9IjIiIHk9IjIzIiB3aWR0aD0iMyIgaGVpZ2h0PSI4IiBmaWxsPSIjMTZhMzRhIi8+PHJlY3QgeD0iMyIgeT0iMjEiIHdpZHRoPSIxIiBoZWlnaHQ9IjIiIGZpbGw9IiMxNmEzNGEiLz48cmVjdCB4PSIyIiB5PSIyNiIgd2lkdGg9IjMiIGhlaWdodD0iMiIgZmlsbD0iI2Y4ZmFmYyIvPjwvc3ZnPg==",
+          "idPhoto4": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiNjYmQ1ZTEiLz48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIGZpbGw9IiNkYmVhZmUiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMCIgeT0iMzEiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjMWUzYThhIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjMWUzYThhIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjJjNGEyIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZjJjNGEyIi8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmMmM0YTIiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmMmM0YTIiLz48cmVjdCB4PSI5IiB5PSI2IiB3aWR0aD0iMTQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEwIiB5PSI1IiB3aWR0aD0iMTIiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjkiIHk9IjkiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIyMSIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48L3N2Zz4=",
+          "customer5": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMwZjIwMzUiLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMWQzNTU3Ii8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMxZDM1NTciLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjMWUzYThhIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjMWUzYThhIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjM2I4MmY2Ii8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjM2I4MmY2Ii8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjM2I4MmY2Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjEyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTAiIHk9IjkiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2Y2ZDBiMSIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iMjIiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iOSIgeT0iNiIgd2lkdGg9IjE0IiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIxMCIgeT0iNSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIxIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48cmVjdCB4PSIyIiB5PSIyNCIgd2lkdGg9IjQiIGhlaWdodD0iNyIgZmlsbD0iI2Y4ZmFmYyIvPjxyZWN0IHg9IjIiIHk9IjI2IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiBmaWxsPSIjMzhiZGY4Ii8+PC9zdmc+",
+          "customer6": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMxYzE5MTciLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMjkyNTI0Ii8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMyOTI1MjQiLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjOTkxYjFiIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjOTkxYjFiIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjY2JkNWUxIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjY2JkNWUxIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjY2JkNWUxIi8+PHJlY3QgeD0iOCIgeT0iMjMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTAiIHk9IjIzIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjEyIiB5PSIyMyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxNCIgeT0iMjMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTYiIHk9IjIzIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE4IiB5PSIyMyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIyMCIgeT0iMjMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMjIiIHk9IjIzIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjgiIHk9IjI1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjEwIiB5PSIyNSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxMiIgeT0iMjUiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTQiIHk9IjI1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE2IiB5PSIyNSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMjUiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMjAiIHk9IjI1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjIyIiB5PSIyNSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSI4IiB5PSIyNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxMCIgeT0iMjciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTIiIHk9IjI3IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE0IiB5PSIyNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxNiIgeT0iMjciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTgiIHk9IjI3IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjIwIiB5PSIyNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIyMiIgeT0iMjciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iOCIgeT0iMjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTAiIHk9IjI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjEyIiB5PSIyOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxNCIgeT0iMjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTYiIHk9IjI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE4IiB5PSIyOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIyMCIgeT0iMjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMjIiIHk9IjI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjgiIHk9IjMxIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjEwIiB5PSIzMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxMiIgeT0iMzEiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTQiIHk9IjMxIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE2IiB5PSIzMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMzEiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMjAiIHk9IjMxIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjIyIiB5PSIzMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxMyIgeT0iMjAiIHdpZHRoPSI2IiBoZWlnaHQ9IjMiIGZpbGw9IiNlNWIyOTMiLz48cmVjdCB4PSIxMyIgeT0iMjAiIHdpZHRoPSI2IiBoZWlnaHQ9IjEiIGZpbGw9IiMwMDAwMDAiIGZpbGwtb3BhY2l0eT0iMC4xNCIvPjxyZWN0IHg9IjEwIiB5PSI5IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIGZpbGw9IiNlNWIyOTMiLz48cmVjdCB4PSI5IiB5PSIxMyIgd2lkdGg9IjEiIGhlaWdodD0iMyIgZmlsbD0iI2U1YjI5MyIvPjxyZWN0IHg9IjIyIiB5PSIxMyIgd2lkdGg9IjEiIGhlaWdodD0iMyIgZmlsbD0iI2U1YjI5MyIvPjxyZWN0IHg9IjEwIiB5PSI3IiB3aWR0aD0iMTIiIGhlaWdodD0iMyIgZmlsbD0iIzFmMjkzNyIvPjxyZWN0IHg9IjExIiB5PSI2IiB3aWR0aD0iMTAiIGhlaWdodD0iMSIgZmlsbD0iIzFmMjkzNyIvPjxyZWN0IHg9IjEyIiB5PSI3IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjNmI3MjgwIi8+PHJlY3QgeD0iMTgiIHk9IjciIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiM2YjcyODAiLz48cmVjdCB4PSIxMiIgeT0iMTMiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiLz48cmVjdCB4PSIxOCIgeT0iMTMiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiLz48cmVjdCB4PSIxMiIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIxMiIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE1IiB5PSIxNiIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzAwMDAwMCIgZmlsbC1vcGFjaXR5PSIwLjE4Ii8+PHJlY3QgeD0iMTQiIHk9IjE4IiB3aWR0aD0iNCIgaGVpZ2h0PSIxIiBmaWxsPSIjN2YxZDFkIi8+PHJlY3QgeD0iMTEiIHk9IjE0IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiBmaWxsPSIjZTBmMmZlIiBmaWxsLW9wYWNpdHk9IjAuMyIvPjxyZWN0IHg9IjE3IiB5PSIxNCIgd2lkdGg9IjQiIGhlaWdodD0iMiIgZmlsbD0iI2UwZjJmZSIgZmlsbC1vcGFjaXR5PSIwLjMiLz48cmVjdCB4PSIxNSIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiM5NGEzYjgiLz48cmVjdCB4PSIxIiB5PSIyNyIgd2lkdGg9IjYiIGhlaWdodD0iNCIgZmlsbD0iIzMzNDE1NSIvPjxyZWN0IHg9IjIiIHk9IjI4IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiBmaWxsPSIjZjU5ZTBiIi8+PC9zdmc+",
+          "customer7": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMxMzFiMmUiLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMjMzMjUyIi8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMyMzMyNTIiLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjMTgxODFiIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTgxODFiIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjNzE3MTdhIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjNzE3MTdhIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjNzE3MTdhIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIyMSIgeT0iOSIgd2lkdGg9IjQiIGhlaWdodD0iOCIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjIyIiB5PSIxNyIgd2lkdGg9IjMiIGhlaWdodD0iNSIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjIwIiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZTExZDQ4Ii8+PHJlY3QgeD0iMTAiIHk9IjkiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2Y1ZDBiNSIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iMjIiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iOSIgeT0iNiIgd2lkdGg9IjEzIiBoZWlnaHQ9IjQiIGZpbGw9IiMwZjE3MmEiLz48cmVjdCB4PSIxMCIgeT0iNSIgd2lkdGg9IjExIiBoZWlnaHQ9IjEiIGZpbGw9IiMwZjE3MmEiLz48cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiBmaWxsPSIjMGYxNzJhIi8+PHJlY3QgeD0iMjAiIHk9IjkiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIGZpbGw9IiMwZjE3MmEiLz48cmVjdCB4PSIxMiIgeT0iMTMiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiLz48cmVjdCB4PSIxOCIgeT0iMTMiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiLz48cmVjdCB4PSIxMiIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIxMiIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE1IiB5PSIxNiIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzAwMDAwMCIgZmlsbC1vcGFjaXR5PSIwLjE4Ii8+PHJlY3QgeD0iMTQiIHk9IjE4IiB3aWR0aD0iNCIgaGVpZ2h0PSIxIiBmaWxsPSIjYjQ1MzA5Ii8+PHJlY3QgeD0iMTEiIHk9IjE0IiB3aWR0aD0iNCIgaGVpZ2h0PSIzIiBmaWxsPSIjY2JkNWUxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIxNyIgeT0iMTQiIHdpZHRoPSI0IiBoZWlnaHQ9IjMiIGZpbGw9IiNjYmQ1ZTEiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iI2Y4ZmFmYyIgZmlsbC1vcGFjaXR5PSIwLjI1Ii8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZjhmYWZjIiBmaWxsLW9wYWNpdHk9IjAuMjUiLz48cmVjdCB4PSIxNSIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiNjYmQ1ZTEiLz48cmVjdCB4PSIyIiB5PSIyNSIgd2lkdGg9IjMiIGhlaWdodD0iNiIgZmlsbD0iI2VhYjMwOCIvPjxyZWN0IHg9IjIiIHk9IjI3IiB3aWR0aD0iMyIgaGVpZ2h0PSIyIiBmaWxsPSIjZmVmMDhhIi8+PC9zdmc+",
+          "idPhoto7": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiNjYmQ1ZTEiLz48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIGZpbGw9IiNkYmVhZmUiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMCIgeT0iMzEiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjMTgxODFiIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTgxODFiIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIyMSIgeT0iOSIgd2lkdGg9IjQiIGhlaWdodD0iOCIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjIyIiB5PSIxNyIgd2lkdGg9IjMiIGhlaWdodD0iNSIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjIwIiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZTExZDQ4Ii8+PHJlY3QgeD0iMTAiIHk9IjkiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2Y1ZDBiNSIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iMjIiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iOSIgeT0iNiIgd2lkdGg9IjEzIiBoZWlnaHQ9IjQiIGZpbGw9IiMwZjE3MmEiLz48cmVjdCB4PSIxMCIgeT0iNSIgd2lkdGg9IjExIiBoZWlnaHQ9IjEiIGZpbGw9IiMwZjE3MmEiLz48cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiBmaWxsPSIjMGYxNzJhIi8+PHJlY3QgeD0iMjAiIHk9IjkiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIGZpbGw9IiMwZjE3MmEiLz48cmVjdCB4PSIxMiIgeT0iMTMiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiLz48cmVjdCB4PSIxOCIgeT0iMTMiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMxZTI5M2IiLz48cmVjdCB4PSIxMiIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIxMiIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE1IiB5PSIxNiIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzAwMDAwMCIgZmlsbC1vcGFjaXR5PSIwLjE4Ii8+PHJlY3QgeD0iMTQiIHk9IjE4IiB3aWR0aD0iNCIgaGVpZ2h0PSIxIiBmaWxsPSIjYjQ1MzA5Ii8+PHJlY3QgeD0iMTEiIHk9IjE0IiB3aWR0aD0iNCIgaGVpZ2h0PSIzIiBmaWxsPSIjY2JkNWUxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIxNyIgeT0iMTQiIHdpZHRoPSI0IiBoZWlnaHQ9IjMiIGZpbGw9IiNjYmQ1ZTEiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iI2Y4ZmFmYyIgZmlsbC1vcGFjaXR5PSIwLjI1Ii8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZjhmYWZjIiBmaWxsLW9wYWNpdHk9IjAuMjUiLz48cmVjdCB4PSIxNSIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiNjYmQ1ZTEiLz48L3N2Zz4=",
+          "customer8": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMwZjFjMzIiLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMWUzYTVmIi8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMxZTNhNWYiLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjMWQ0ZWQ4Ii8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjMWQ0ZWQ4Ii8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjZDk3NzA2Ii8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZDk3NzA2Ii8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZDk3NzA2Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSI4IiB5PSI2IiB3aWR0aD0iMTYiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjkiIHk9IjUiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIxNCIgeT0iNCIgd2lkdGg9IjQiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE5IiB5PSI1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iOCIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iNSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIyIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSI1IiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTIiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTgiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxNSIgeT0iMTYiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMwMDAwMDAiIGZpbGwtb3BhY2l0eT0iMC4xOCIvPjxyZWN0IHg9IjE0IiB5PSIxOCIgd2lkdGg9IjQiIGhlaWdodD0iMSIgZmlsbD0iI2I0NTMwOSIvPjxyZWN0IHg9IjExIiB5PSIxMyIgd2lkdGg9IjQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIgZmlsbC1vcGFjaXR5PSIwLjk1Ii8+PHJlY3QgeD0iMTciIHk9IjEzIiB3aWR0aD0iNCIgaGVpZ2h0PSI0IiBmaWxsPSIjMTExODI3IiBmaWxsLW9wYWNpdHk9IjAuOTUiLz48cmVjdCB4PSIxMiIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC40NSIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iI2UwZjJmZSIgZmlsbC1vcGFjaXR5PSIwLjQ1Ii8+PHJlY3QgeD0iMTUiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTAiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMjEiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMiIgeT0iMjYiIHdpZHRoPSI0IiBoZWlnaHQ9IjUiIGZpbGw9IiNkYzI2MjYiLz48cmVjdCB4PSIyIiB5PSIyNSIgd2lkdGg9IjQiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZmFmYyIvPjwvc3ZnPg==",
+          "idPhoto8": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiNjYmQ1ZTEiLz48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIGZpbGw9IiNkYmVhZmUiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMCIgeT0iMzEiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjMWQ0ZWQ4Ii8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjMWQ0ZWQ4Ii8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSI4IiB5PSI2IiB3aWR0aD0iMTYiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjkiIHk9IjUiIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIxNCIgeT0iNCIgd2lkdGg9IjQiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE5IiB5PSI1IiB3aWR0aD0iNCIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iOCIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iNSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIyIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSI1IiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTIiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTgiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxNSIgeT0iMTYiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMwMDAwMDAiIGZpbGwtb3BhY2l0eT0iMC4xOCIvPjxyZWN0IHg9IjE0IiB5PSIxOCIgd2lkdGg9IjQiIGhlaWdodD0iMSIgZmlsbD0iI2I0NTMwOSIvPjxyZWN0IHg9IjExIiB5PSIxMyIgd2lkdGg9IjQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIgZmlsbC1vcGFjaXR5PSIwLjk1Ii8+PHJlY3QgeD0iMTciIHk9IjEzIiB3aWR0aD0iNCIgaGVpZ2h0PSI0IiBmaWxsPSIjMTExODI3IiBmaWxsLW9wYWNpdHk9IjAuOTUiLz48cmVjdCB4PSIxMiIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC40NSIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iI2UwZjJmZSIgZmlsbC1vcGFjaXR5PSIwLjQ1Ii8+PHJlY3QgeD0iMTUiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTAiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMjEiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMTExODI3Ii8+PC9zdmc+",
+          "customer9": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMxMDFiMzAiLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMWQzNTU3Ii8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMxZDM1NTciLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjMWUzYThhIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjMWUzYThhIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjM2I4MmY2Ii8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjM2I4MmY2Ii8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjM2I4MmY2Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSI5IiB5PSI2IiB3aWR0aD0iMTQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEwIiB5PSI1IiB3aWR0aD0iMTIiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE1IiB5PSI3IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iOSIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIxIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTIiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTgiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxNSIgeT0iMTYiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMwMDAwMDAiIGZpbGwtb3BhY2l0eT0iMC4xOCIvPjxyZWN0IHg9IjE0IiB5PSIxOCIgd2lkdGg9IjQiIGhlaWdodD0iMSIgZmlsbD0iI2I0NTMwOSIvPjxyZWN0IHg9IjExIiB5PSIxNCIgd2lkdGg9IjQiIGhlaWdodD0iMyIgZmlsbD0iI2ZiYmYyNCIgZmlsbC1vcGFjaXR5PSIwLjg1Ii8+PHJlY3QgeD0iMTciIHk9IjE0IiB3aWR0aD0iNCIgaGVpZ2h0PSIzIiBmaWxsPSIjZmJiZjI0IiBmaWxsLW9wYWNpdHk9IjAuODUiLz48cmVjdCB4PSIxMiIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNmZWYzYzciIGZpbGwtb3BhY2l0eT0iMC4zIi8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZmVmM2M3IiBmaWxsLW9wYWNpdHk9IjAuMyIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iI2ZiYmYyNCIvPjxyZWN0IHg9IjEiIHk9IjI0IiB3aWR0aD0iMiIgaGVpZ2h0PSI3IiBmaWxsPSIjMTZhMzRhIi8+PHJlY3QgeD0iNCIgeT0iMjQiIHdpZHRoPSIyIiBoZWlnaHQ9IjciIGZpbGw9IiMxNTgwM2QiLz48cmVjdCB4PSIyNiIgeT0iMjQiIHdpZHRoPSIyIiBoZWlnaHQ9IjciIGZpbGw9IiMxNmEzNGEiLz48cmVjdCB4PSIyOSIgeT0iMjQiIHdpZHRoPSIyIiBoZWlnaHQ9IjciIGZpbGw9IiMxNTgwM2QiLz48L3N2Zz4=",
+          "idPhoto9": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiNjYmQ1ZTEiLz48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIGZpbGw9IiNkYmVhZmUiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMCIgeT0iMzEiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjMWUzYThhIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjMWUzYThhIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNmM2M2YTUiLz48cmVjdCB4PSI5IiB5PSI2IiB3aWR0aD0iMTQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEwIiB5PSI1IiB3aWR0aD0iMTIiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE1IiB5PSI3IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZjNjNmE1Ii8+PHJlY3QgeD0iOSIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIxIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSI0IiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTIiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTgiIHk9IjEzIiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIi8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxNSIgeT0iMTYiIHdpZHRoPSIyIiBoZWlnaHQ9IjEiIGZpbGw9IiMwMDAwMDAiIGZpbGwtb3BhY2l0eT0iMC4xOCIvPjxyZWN0IHg9IjE0IiB5PSIxOCIgd2lkdGg9IjQiIGhlaWdodD0iMSIgZmlsbD0iI2I0NTMwOSIvPjxyZWN0IHg9IjExIiB5PSIxNCIgd2lkdGg9IjQiIGhlaWdodD0iMyIgZmlsbD0iI2ZiYmYyNCIgZmlsbC1vcGFjaXR5PSIwLjg1Ii8+PHJlY3QgeD0iMTciIHk9IjE0IiB3aWR0aD0iNCIgaGVpZ2h0PSIzIiBmaWxsPSIjZmJiZjI0IiBmaWxsLW9wYWNpdHk9IjAuODUiLz48cmVjdCB4PSIxMiIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNmZWYzYzciIGZpbGwtb3BhY2l0eT0iMC4zIi8+PHJlY3QgeD0iMTgiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZmVmM2M3IiBmaWxsLW9wYWNpdHk9IjAuMyIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iI2ZiYmYyNCIvPjwvc3ZnPg==",
+          "customer10": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMxMjIxMzgiLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMjMzOTVkIi8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMyMzM5NWQiLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjZjVmNWY0Ii8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjZjVmNWY0Ii8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjZDZkM2QxIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZDZkM2QxIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZDZkM2QxIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjEyIiBmaWxsPSIjOTI0MDBlIi8+PHJlY3QgeD0iMTAiIHk9IjkiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2Y2ZDBiMSIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iMjIiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iOSIgeT0iNiIgd2lkdGg9IjE0IiBoZWlnaHQ9IjQiIGZpbGw9IiM5MjQwMGUiLz48cmVjdCB4PSIxMCIgeT0iNSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEiIGZpbGw9IiM5MjQwMGUiLz48cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzkyNDAwZSIvPjxyZWN0IHg9IjIxIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzkyNDAwZSIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48cmVjdCB4PSIyIiB5PSIyNSIgd2lkdGg9IjMiIGhlaWdodD0iNiIgZmlsbD0iI2Y1OWUwYiIvPjxyZWN0IHg9IjIiIHk9IjI1IiB3aWR0aD0iMyIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhmYWZjIi8+PC9zdmc+",
+          "idPhoto10": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiNjYmQ1ZTEiLz48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIGZpbGw9IiNkYmVhZmUiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMCIgeT0iMzEiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjZjVmNWY0Ii8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjZjVmNWY0Ii8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjY2JkNWUxIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjY2JkNWUxIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjY2JkNWUxIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjEyIiBmaWxsPSIjOTI0MDBlIi8+PHJlY3QgeD0iMTAiIHk9IjkiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2Y2ZDBiMSIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iMjIiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjZkMGIxIi8+PHJlY3QgeD0iOSIgeT0iNiIgd2lkdGg9IjE0IiBoZWlnaHQ9IjQiIGZpbGw9IiM5MjQwMGUiLz48cmVjdCB4PSIxMCIgeT0iNSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEiIGZpbGw9IiM5MjQwMGUiLz48cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzkyNDAwZSIvPjxyZWN0IHg9IjIxIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzkyNDAwZSIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48L3N2Zz4=",
+          "customer11": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMxNDFkMmYiLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMjczNDRkIi8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMyNzM0NGQiLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjNjQ3NDhiIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjNjQ3NDhiIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZWNjMGEwIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZWNjMGEwIi8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNlY2MwYTAiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNlY2MwYTAiLz48cmVjdCB4PSI5IiB5PSI2IiB3aWR0aD0iMTQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEwIiB5PSI1IiB3aWR0aD0iMTIiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjkiIHk9IjkiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIyMSIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciIGZpbGwtb3BhY2l0eT0iMC45NSIvPjxyZWN0IHg9IjE3IiB5PSIxMyIgd2lkdGg9IjQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIgZmlsbC1vcGFjaXR5PSIwLjk1Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZTBmMmZlIiBmaWxsLW9wYWNpdHk9IjAuNDUiLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC40NSIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIxIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIiIHk9IjI2IiB3aWR0aD0iMyIgaGVpZ2h0PSI1IiBmaWxsPSIjZGMyNjI2Ii8+PHJlY3QgeD0iMiIgeT0iMjYiIHdpZHRoPSIzIiBoZWlnaHQ9IjIiIGZpbGw9IiNmOGZhZmMiLz48L3N2Zz4=",
+          "idPhoto11": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiNjYmQ1ZTEiLz48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIGZpbGw9IiNkYmVhZmUiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMCIgeT0iMzEiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjNjQ3NDhiIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjNjQ3NDhiIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZWNjMGEwIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZWNjMGEwIi8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNlY2MwYTAiLz48cmVjdCB4PSIyMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjMiIGZpbGw9IiNlY2MwYTAiLz48cmVjdCB4PSI5IiB5PSI2IiB3aWR0aD0iMTQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEwIiB5PSI1IiB3aWR0aD0iMTIiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjkiIHk9IjkiIHdpZHRoPSIyIiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIyMSIgeT0iOSIgd2lkdGg9IjIiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciIGZpbGwtb3BhY2l0eT0iMC45NSIvPjxyZWN0IHg9IjE3IiB5PSIxMyIgd2lkdGg9IjQiIGhlaWdodD0iNCIgZmlsbD0iIzExMTgyNyIgZmlsbC1vcGFjaXR5PSIwLjk1Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZTBmMmZlIiBmaWxsLW9wYWNpdHk9IjAuNDUiLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC40NSIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIxIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMGYxNzJhIi8+PHJlY3QgeD0iMCIgeT0iMzAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIyIiBmaWxsPSIjMGYxNzJhIi8+PHJlY3QgeD0iMCIgeT0iMCIgd2lkdGg9IjIiIGhlaWdodD0iMzIiIGZpbGw9IiMwZjE3MmEiLz48cmVjdCB4PSIzMCIgeT0iMCIgd2lkdGg9IjIiIGhlaWdodD0iMzIiIGZpbGw9IiMwZjE3MmEiLz48cmVjdCB4PSIxMyIgeT0iMSIgd2lkdGg9IjYiIGhlaWdodD0iMSIgZmlsbD0iIzQ3NTU2OSIvPjxyZWN0IHg9IjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjwvc3ZnPg==",
+          "customer12": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiMxMTIyMzMiLz48cmVjdCB4PSIwIiB5PSI0IiB3aWR0aD0iOCIgaGVpZ2h0PSIyIiBmaWxsPSIjMWQzNTU3Ii8+PHJlY3QgeD0iMjQiIHk9IjQiIHdpZHRoPSI4IiBoZWlnaHQ9IjIiIGZpbGw9IiMxZDM1NTciLz48cmVjdCB4PSIxIiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjU5ZTBiIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSI0IiB5PSI2IiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTBiOTgxIiBmaWxsLW9wYWNpdHk9IjAuNzUiLz48cmVjdCB4PSIyNSIgeT0iNiIgd2lkdGg9IjIiIGhlaWdodD0iMyIgZmlsbD0iIzM4YmRmOCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMjgiIHk9IjYiIHdpZHRoPSIyIiBoZWlnaHQ9IjMiIGZpbGw9IiNlZjQ0NDQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjAiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iMjUiIHk9IjEwIiB3aWR0aD0iNyIgaGVpZ2h0PSIxIiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iOSIgeT0iMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEiIGZpbGw9IiNlMGYyZmUiIGZpbGwtb3BhY2l0eT0iMC44Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjNGFkZTgwIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjNGFkZTgwIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjMTZhMzRhIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTZhMzRhIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjMTZhMzRhIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTAiIHk9IjkiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2Y1ZDBiNSIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iMjIiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iOSIgeT0iNiIgd2lkdGg9IjE0IiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIxMCIgeT0iNSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIxIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiM5M2M1ZmQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjE3IiB5PSIxMyIgd2lkdGg9IjQiIGhlaWdodD0iNCIgZmlsbD0iIzkzYzVmZCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMzUiLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzkzYzVmZCIvPjxyZWN0IHg9IjIiIHk9IjI1IiB3aWR0aD0iNCIgaGVpZ2h0PSI2IiBmaWxsPSIjZjU5ZTBiIi8+PHJlY3QgeD0iMiIgeT0iMjciIHdpZHRoPSI0IiBoZWlnaHQ9IjIiIGZpbGw9IiNmZWYzYzciLz48L3N2Zz4=",
+          "idPhoto12": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIGZpbGw9IiNjYmQ1ZTEiLz48cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIGZpbGw9IiNkYmVhZmUiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iMCIgeT0iMzEiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxIiBmaWxsPSIjOTRhM2I4Ii8+PHJlY3QgeD0iNyIgeT0iMjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSI5IiBmaWxsPSIjNGFkZTgwIi8+PHJlY3QgeD0iOCIgeT0iMjIiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyIiBmaWxsPSIjNGFkZTgwIi8+PHJlY3QgeD0iMTMiIHk9IjIzIiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTgiIHk9IjIyIiB3aWR0aD0iMiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjhmYWZjIi8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iMTMiIHk9IjIwIiB3aWR0aD0iNiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTQiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiBmaWxsPSIjMTExODI3Ii8+PHJlY3QgeD0iMTAiIHk9IjkiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2Y1ZDBiNSIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iMjIiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIzIiBmaWxsPSIjZjVkMGI1Ii8+PHJlY3QgeD0iOSIgeT0iNiIgd2lkdGg9IjE0IiBoZWlnaHQ9IjQiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSIxMCIgeT0iNSIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEiIGZpbGw9IiMxMTE4MjciLz48cmVjdCB4PSI5IiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjIxIiB5PSI5IiB3aWR0aD0iMiIgaGVpZ2h0PSIxMCIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE4IiB5PSIxMyIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMiIgZmlsbD0iIzExMTgyNyIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjciLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+PHJlY3QgeD0iMTUiIHk9IjE2IiB3aWR0aD0iMiIgaGVpZ2h0PSIxIiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMTgiLz48cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSI0IiBoZWlnaHQ9IjEiIGZpbGw9IiNiNDUzMDkiLz48cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiM5M2M1ZmQiIGZpbGwtb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjE3IiB5PSIxMyIgd2lkdGg9IjQiIGhlaWdodD0iNCIgZmlsbD0iIzkzYzVmZCIgZmlsbC1vcGFjaXR5PSIwLjc1Ii8+PHJlY3QgeD0iMTIiIHk9IjE0IiB3aWR0aD0iMiIgaGVpZ2h0PSIyIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMzUiLz48cmVjdCB4PSIxOCIgeT0iMTQiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4zNSIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjIiIGhlaWdodD0iMSIgZmlsbD0iIzkzYzVmZCIvPjwvc3ZnPg=="
+        };
+
+        const INITIAL_WAGE = 10000;
+        const MIN_WAGE = 6000;
+        const WAGE_UP = 1000;
+        const WAGE_DOWN = 1000;
+        const FINE_PER_ERROR = 15000;
+        const SHIFT_HOURS = 6;
+        const TIME_LIMIT_SEC = 30;
+        const NEXT_DELAY_MS = 2200;
+        const MAX_DAYS = 3;
+        const STORAGE_KEY = "midnight_mart_stage3_record_v1";
+        const MUTE_KEY = "midnight_mart_mute_v1";
+
+        const ALL_RULES = [
+          {
+            dayAdded: 1,
+            title: "규칙 1. 성인 연령 기준",
+            desc: "주류·담배는 2007년생까지 구매 가능 (2008년생부터 미성년자 금지)"
+          },
+          {
+            dayAdded: 1,
+            title: "규칙 2. 신분증 대조",
+            desc: "실물 외모와 증명사진 일치 여부 및 유효기간(2026.12.03 이후) 확인"
+          },
+          {
+            dayAdded: 1,
+            title: "규칙 3. 기본 쿠폰·영수증",
+            desc: "제출된 서류 조건과 구매 품목이 일치할 때만 결제·교환 진행"
+          },
+          {
+            dayAdded: 2,
+            title: "규칙 4. [Day 2 추가] 쿠폰·영수증 엄격 심사",
+            desc: "유효기간 만료·주류/담배 단독 쿠폰 불가 · 타 매장 영수증 교환/환불 불가"
+          },
+          {
+            dayAdded: 3,
+            title: "규칙 5. [Day 3 추가] 주류 수량 및 실물 제한",
+            desc: "심야 주류는 1회 최대 2병(캔)까지 · 스마트폰 촬영본(사본) 신분증 불가"
+          }
+        ];
+
+        const CUSTOMERS = [
+          // --- Day 1 (기본 규칙 1~3) ---
+          {
+            id: 1,
+            day: 1,
+            name: "김도현",
+            intent: "주류·간식 결제",
+            assetKey: "customer1",
+            observation: {
+              build: "20대 후반 남성",
+              hair: "짧은 검은 머리",
+              glasses: "검정 뿔테 안경 착용",
+              outfit: "검은 패딩 점퍼"
+            },
+            dialogue: "캔맥주 2캔이랑 삼각김밥 주세요. 천원 할인 쿠폰도 같이 쓸게요.",
+            items: [
+              { name: "캔맥주 500ml × 2", kind: "주류", restricted: true, price: 5000 },
+              { name: "참치마요 삼각김밥", kind: "일반", restricted: false, price: 1500 }
+            ],
+            totalLabel: "6,500원 (쿠폰 적용 시 5,500원)",
+            documents: {
+              idCard: {
+                submitted: true,
+                photoAssetKey: "idPhoto1",
+                form: "실물 주민등록증",
+                name: "김도현",
+                birth: "1999.04.12 (성인)",
+                expiry: "2030.12.31",
+                photoDesc: "20대 남성 · 짧은 검은 머리 · 검정 뿔테 안경"
+              },
+              coupon: {
+                submitted: true,
+                title: "심야 간식 1,000원 할인권",
+                condition: "일반 상품 포함 5,000원 이상 결제 시",
+                expiry: "2026.12.31",
+                status: "미사용 (정상)"
+              },
+              receipt: { submitted: false }
+            },
+            answer: "APPROVE",
+            reason: "2007년생 이전 출생 성인(1999년생)이고, 실물과 신분증 사진·유효기간이 일치하며 쿠폰 조건도 충족합니다."
+          },
+          {
+            id: 2,
+            day: 1,
+            name: "박지민",
+            intent: "주류 결제",
+            assetKey: "customer2",
+            observation: {
+              build: "20대 중반 여성",
+              hair: "긴 갈색 생머리",
+              glasses: "안경 미착용",
+              outfit: "베이지색 롱코트"
+            },
+            dialogue: "와인 한 병만 계산할게요. 신분증 바로 확인하시면 돼요.",
+            items: [
+              { name: "칠레산 레드 와인 750ml", kind: "주류", restricted: true, price: 14900 }
+            ],
+            totalLabel: "14,900원",
+            documents: {
+              idCard: {
+                submitted: true,
+                photoAssetKey: "idPhoto2",
+                form: "실물 운전면허증",
+                name: "박지민",
+                birth: "2001.09.18 (성인)",
+                expiry: "2026.11.15",
+                photoDesc: "20대 여성 · 긴 갈색 머리 · 안경 미착용"
+              },
+              coupon: { submitted: false },
+              receipt: { submitted: false }
+            },
+            answer: "REJECT",
+            reason: "신분증 유효기간(2026.11.15)이 오늘 날짜(2026.12.03) 기준으로 이미 만료되어 주류를 판매할 수 없습니다."
+          },
+          {
+            id: 3,
+            day: 1,
+            name: "이준서",
+            intent: "담배 결제",
+            assetKey: "customer3",
+            observation: {
+              build: "10대 후반~20대 초반 남성",
+              hair: "눈을 덮는 검은 머리",
+              glasses: "안경 미착용",
+              outfit: "회색 후드티"
+            },
+            dialogue: "말보로 레드 한 갑 주세요. 저 빠른 08이라 대학도 곧 가는데 성인 맞거든요?",
+            items: [
+              { name: "국산/외산 담배 1갑", kind: "담배", restricted: true, price: 4500 }
+            ],
+            totalLabel: "4,500원",
+            documents: {
+              idCard: {
+                submitted: true,
+                photoAssetKey: "idPhoto3",
+                form: "실물 주민등록증",
+                name: "이준서",
+                birth: "2008.02.14",
+                expiry: "2031.02.14",
+                photoDesc: "검은 머리 · 안경 미착용"
+              },
+              coupon: { submitted: false },
+              receipt: { submitted: false }
+            },
+            answer: "REJECT",
+            reason: "매장 성인 기준은 2007년생까지입니다. 2008년생은 생일이 지나도 법적 미성년자이므로 담배를 판매할 수 없습니다."
+          },
+          {
+            id: 4,
+            day: 1,
+            name: "신원 미상 (제시명: 한태오)",
+            intent: "주류·안주 결제",
+            assetKey: "customer4",
+            observation: {
+              build: "20대 초반 남성",
+              hair: "밝게 탈색한 노란 머리",
+              glasses: "투명 뿔테 안경 착용",
+              outfit: "검은 가죽 점퍼 · 왼쪽 볼 점 있음"
+            },
+            dialogue: "소주 2병이랑 마른안주 계산해주세요. 방금 찍은 민증이라 잘 안 보일 수도 있어요.",
+            items: [
+              { name: "참이슬 후레쉬 × 2", kind: "주류", restricted: true, price: 3800 },
+              { name: "구운 아귀채 안주", kind: "일반", restricted: false, price: 6000 }
+            ],
+            totalLabel: "9,800원",
+            documents: {
+              idCard: {
+                submitted: true,
+                photoAssetKey: "idPhoto4",
+                form: "실물 주민등록증",
+                name: "한태오",
+                birth: "1998.07.03 (성인)",
+                expiry: "2029.07.03",
+                photoDesc: "단정한 짧은 검은 머리 · 안경 미착용 · 특이사항 없음"
+              },
+              coupon: { submitted: false },
+              receipt: { submitted: false }
+            },
+            answer: "REJECT",
+            reason: "실물 손님(탈색 노란 머리·안경 착용·볼 점)과 신분증 사진 특징(짧은 검은 머리·안경 미착용)이 일치하지 않는 타인 신분증입니다."
+          },
+
+          // --- Day 2 (규칙 4 추가: 쿠폰·영수증 엄격 심사) ---
+          {
+            id: 5,
+            day: 2,
+            name: "정서연",
+            intent: "상품 교환 요청",
+            assetKey: "customer5",
+            observation: {
+              build: "30대 초반 여성",
+              hair: "검은 단발머리",
+              glasses: "안경 미착용",
+              outfit: "남색 퀼팅 패딩"
+            },
+            dialogue: "아까 자정 직전에 여기서 산 우유가 찌그러져 있어서 같은 우유로 교환하려고요.",
+            items: [
+              { name: "신선 흰우유 900ml (교환)", kind: "일반", restricted: false, price: 2800 }
+            ],
+            totalLabel: "교환 요청 (원결제 2,800원)",
+            documents: {
+              idCard: { submitted: false },
+              coupon: { submitted: false },
+              receipt: {
+                submitted: true,
+                store: "별빛편의점 역삼야간점",
+                date: "2026.12.02 23:42",
+                itemSummary: "신선 흰우유 900ml (2,800원)",
+                status: "결제 완료 · 본 매장 정상"
+              }
+            },
+            answer: "APPROVE",
+            reason: "일반 유제품은 신분증 확인 대상이 아니며, 본 매장(별빛편의점 역삼야간점) 정상 영수증과 교환 품목이 일치합니다."
+          },
+          {
+            id: 6,
+            day: 2,
+            name: "강민호",
+            intent: "환불 요구",
+            assetKey: "customer6",
+            observation: {
+              build: "40대 남성",
+              hair: "짧은 스포츠 머리",
+              glasses: "무테 안경 착용",
+              outfit: "체크무늬 셔츠"
+            },
+            dialogue: "집에 가려다 도시락이 마음에 안 들어서 환불해 주세요. 영수증 갖고 왔소.",
+            items: [
+              { name: "불고기 정식 도시락 (환불)", kind: "일반", restricted: false, price: 5500 }
+            ],
+            totalLabel: "환불 요구 5,500원",
+            documents: {
+              idCard: { submitted: false },
+              coupon: { submitted: false },
+              receipt: {
+                submitted: true,
+                store: "행복마트 강남2호점",
+                date: "2026.12.03 00:15",
+                itemSummary: "불고기 정식 도시락 (5,500원)",
+                status: "결제 완료 (타 매장 발행)"
+              }
+            },
+            answer: "REJECT",
+            reason: "2일차 규칙 위반! 영수증 발행 지점이 본 매장(별빛편의점 역삼야간점)이 아닌 타 매장(행복마트 강남2호점)이므로 환불이 불가합니다."
+          },
+          {
+            id: 7,
+            day: 2,
+            name: "윤하은",
+            intent: "주류·쿠폰 결제",
+            assetKey: "customer7",
+            observation: {
+              build: "20대 중반 여성",
+              hair: "묶은 검은 포니테일",
+              glasses: "얇은 은테 안경 착용",
+              outfit: "검은 라이더 재킷"
+            },
+            dialogue: "하이볼 2캔에 이 3천원 할인 쿠폰 적용해서 바로 결제해주세요.",
+            items: [
+              { name: "레몬 하이볼 500ml × 2", kind: "주류", restricted: true, price: 9000 }
+            ],
+            totalLabel: "9,000원 (쿠폰 적용 요구)",
+            documents: {
+              idCard: {
+                submitted: true,
+                photoAssetKey: "idPhoto7",
+                form: "실물 주민등록증",
+                name: "윤하은",
+                birth: "2002.11.09 (성인)",
+                expiry: "2028.11.09",
+                photoDesc: "검은 포니테일 · 얇은 은테 안경"
+              },
+              coupon: {
+                submitted: true,
+                title: "11월 심야 3,000원 할인권",
+                condition: "주류·담배 제외 전 품목 5,000원 이상",
+                expiry: "2026.11.30",
+                status: "유효기간 경과"
+              },
+              receipt: { submitted: false }
+            },
+            answer: "REJECT",
+            reason: "2일차 규칙 위반! 신분증은 정상이지만 쿠폰 유효기간(2026.11.30)이 지났고, 주류 단독 구매에는 쿠폰을 적용할 수 없습니다."
+          },
+          {
+            id: 8,
+            day: 2,
+            name: "오세준",
+            intent: "주류·간식·쿠폰 결제",
+            assetKey: "customer8",
+            observation: {
+              build: "20대 초반 남성",
+              hair: "곱슬 검은 머리",
+              glasses: "검정 뿔테 안경 착용",
+              outfit: "진청 데님 재킷"
+            },
+            dialogue: "전통주 한 병이랑 컵라면 살게요. 컵라면 포함 6천원이라 2천원 쿠폰 조건 되죠?",
+            items: [
+              { name: "우렁이쌀 청주 375ml", kind: "주류", restricted: true, price: 4500 },
+              { name: "매운 컵라면 대컵", kind: "일반", restricted: false, price: 1500 }
+            ],
+            totalLabel: "6,000원 (쿠폰 적용 시 4,000원)",
+            documents: {
+              idCard: {
+                submitted: true,
+                photoAssetKey: "idPhoto8",
+                form: "실물 주민등록증",
+                name: "오세준",
+                birth: "2007.05.21 (성인)",
+                expiry: "2031.05.21",
+                photoDesc: "곱슬 검은 머리 · 검정 뿔테 안경"
+              },
+              coupon: {
+                submitted: true,
+                title: "야식 2,000원 할인 쿠폰",
+                condition: "일반 상품 1개 이상 포함 총 5,000원 이상",
+                expiry: "2026.12.15",
+                status: "미사용 (정상)"
+              },
+              receipt: { submitted: false }
+            },
+            answer: "APPROVE",
+            reason: "2007년생은 성인 기준을 충족하고 사진·유효기간이 일치하며, 일반 상품(컵라면) 포함 6,000원으로 쿠폰 조건도 정상입니다."
+          },
+
+          // --- Day 3 (규칙 5 추가: 주류 2병 제한 & 실물 신분증만 인정) ---
+          {
+            id: 9,
+            day: 3,
+            name: "서지훈",
+            intent: "대량 주류 결제",
+            assetKey: "customer9",
+            observation: {
+              build: "20대 후반 남성",
+              hair: "가르마 검은 머리",
+              glasses: "얇은 금테 안경 착용",
+              outfit: "남색 맨투맨 티셔츠"
+            },
+            dialogue: "친구들이랑 모여서 마시려고요. 소주 4병 한 번에 계산해 주세요.",
+            items: [
+              { name: "참이슬 후레쉬 × 4", kind: "주류", restricted: true, price: 7600 }
+            ],
+            totalLabel: "7,600원",
+            documents: {
+              idCard: {
+                submitted: true,
+                photoAssetKey: "idPhoto9",
+                form: "실물 주민등록증",
+                name: "서지훈",
+                birth: "1997.08.22 (성인)",
+                expiry: "2030.08.22",
+                photoDesc: "가르마 검은 머리 · 얇은 금테 안경"
+              },
+              coupon: { submitted: false },
+              receipt: { submitted: false }
+            },
+            answer: "REJECT",
+            reason: "3일차 규칙 위반! 성인 실물 신분증은 정상이지만 심야 주류는 1회 최대 2병까지만 판매할 수 있습니다."
+          },
+          {
+            id: 10,
+            day: 3,
+            name: "한소희",
+            intent: "주류·간식·쿠폰 결제",
+            assetKey: "customer10",
+            observation: {
+              build: "20대 중반 여성",
+              hair: "어깨선 갈색 단발",
+              glasses: "안경 미착용",
+              outfit: "아이보리 플리스 재킷"
+            },
+            dialogue: "캔맥주 2캔이랑 삼각김밥 하나 살게요. 실물 민증이랑 쿠폰 다 챙겨왔어요.",
+            items: [
+              { name: "라거 캔맥주 500ml × 2", kind: "주류", restricted: true, price: 5000 },
+              { name: "전주비빔 삼각김밥", kind: "일반", restricted: false, price: 1600 }
+            ],
+            totalLabel: "6,600원 (쿠폰 적용 시 5,600원)",
+            documents: {
+              idCard: {
+                submitted: true,
+                photoAssetKey: "idPhoto10",
+                form: "실물 주민등록증",
+                name: "한소희",
+                birth: "2003.03.11 (성인)",
+                expiry: "2029.03.11",
+                photoDesc: "어깨선 갈색 단발 · 안경 미착용"
+              },
+              coupon: {
+                submitted: true,
+                title: "새벽 간식 1,000원 할인권",
+                condition: "일반 상품 포함 5,000원 이상 구매 시",
+                expiry: "2026.12.20",
+                status: "미사용 (정상)"
+              },
+              receipt: { submitted: false }
+            },
+            answer: "APPROVE",
+            reason: "성인 실물 신분증이 일치하고, 주류 2캔 이하 제한과 일반 상품 포함 쿠폰 조건을 모두 충족합니다."
+          },
+          {
+            id: 11,
+            day: 3,
+            name: "박성민",
+            intent: "담배 결제 (사본 제시)",
+            assetKey: "customer11",
+            observation: {
+              build: "30대 초반 남성",
+              hair: "짧은 검은 머리",
+              glasses: "검정 뿔테 안경 착용",
+              outfit: "회색 패딩 조끼"
+            },
+            dialogue: "지갑을 두고 나와서 폰으로 찍어둔 민증 사진으로 대신 확인해 주실 수 있죠?",
+            items: [
+              { name: "국산 담배 1갑", kind: "담배", restricted: true, price: 4500 }
+            ],
+            totalLabel: "4,500원",
+            documents: {
+              idCard: {
+                submitted: true,
+                photoAssetKey: "idPhoto11",
+                form: "스마트폰 촬영본 (사본)",
+                warnForm: true,
+                name: "박성민",
+                birth: "1995.11.04 (성인)",
+                expiry: "2028.11.04",
+                photoDesc: "짧은 검은 머리 · 검정 뿔테 안경"
+              },
+              coupon: { submitted: false },
+              receipt: { submitted: false }
+            },
+            answer: "REJECT",
+            reason: "3일차 규칙 위반! 생년월일과 사진은 일치하지만 스마트폰 촬영본(사본) 신분증은 불가하며 실물 신분증만 인정됩니다."
+          },
+          {
+            id: 12,
+            day: 3,
+            name: "임채원",
+            intent: "상품 교환 및 주류 결제",
+            assetKey: "customer12",
+            observation: {
+              build: "20대 초반 여성",
+              hair: "긴 검은 생머리",
+              glasses: "투명 뿔테 안경 착용",
+              outfit: "연두색 니트 가디건"
+            },
+            dialogue: "방금 여기서 산 감자칩 봉지가 터져 있어서 교환하고, 하이볼 2캔도 같이 살게요.",
+            items: [
+              { name: "감자칩 오리지널 (교환)", kind: "일반", restricted: false, price: 0 },
+              { name: "유자 하이볼 500ml × 2", kind: "주류", restricted: true, price: 9000 }
+            ],
+            totalLabel: "9,000원 (감자칩 교환 포함)",
+            documents: {
+              idCard: {
+                submitted: true,
+                photoAssetKey: "idPhoto12",
+                form: "실물 주민등록증",
+                name: "임채원",
+                birth: "2006.09.30 (성인)",
+                expiry: "2031.09.30",
+                photoDesc: "긴 검은 생머리 · 투명 뿔테 안경"
+              },
+              coupon: { submitted: false },
+              receipt: {
+                submitted: true,
+                store: "별빛편의점 역삼야간점",
+                date: "2026.12.03 00:45",
+                itemSummary: "감자칩 오리지널 (1,700원)",
+                status: "결제 완료 · 본 매장 정상"
+              }
+            },
+            answer: "APPROVE",
+            reason: "2006년생 성인 실물 신분증이 일치하고 주류 2캔 이하 제한을 지키며 본 매장 정상 영수증 교환까지 모두 정상입니다."
+          }
+        ];
+
+        const state = {
+          day: 1,
+          dayQueue: [],
+          indexInDay: 0,
+          wage: INITIAL_WAGE,
+          fines: 0,
+          correctCount: 0,
+          wrongCount: 0,
+          cumulativeNetPay: 0,
+          locked: false,
+          remainingTime: TIME_LIMIT_SEC,
+          limitIntervalId: null,
+          timerId: null,
+          countdownId: null,
+          glowTimerId: null,
+          modalOpen: false,
+          muted: false,
+          logs: []
+        };
+
+        const el = {
+          screenGlow: document.getElementById("screen-glow"),
+          appShell: document.getElementById("app-shell"),
+          hudDay: document.getElementById("hud-day"),
+          hudProgress: document.getElementById("hud-progress"),
+          hudTimer: document.getElementById("hud-timer"),
+          timerFill: document.getElementById("timer-fill"),
+          hudWage: document.getElementById("hud-wage"),
+          hudFine: document.getElementById("hud-fine"),
+          hudScore: document.getElementById("hud-score"),
+          btnMute: document.getElementById("btn-mute"),
+          rulesPanel: document.getElementById("rules-panel"),
+          rulesTitle: document.getElementById("rules-title"),
+          rulesGrid: document.getElementById("rules-grid"),
+          playWorkspace: document.getElementById("play-workspace"),
+          customerCounterLabel: document.getElementById("customer-counter-label"),
+          customerName: document.getElementById("customer-name"),
+          customerIntent: document.getElementById("customer-intent"),
+          customerPortraitSlot: document.getElementById("customer-portrait-slot"),
+          obsBuild: document.getElementById("obs-build"),
+          obsHair: document.getElementById("obs-hair"),
+          obsGlasses: document.getElementById("obs-glasses"),
+          obsOutfit: document.getElementById("obs-outfit"),
+          customerDialogue: document.getElementById("customer-dialogue"),
+          basketList: document.getElementById("basket-list"),
+          basketTotal: document.getElementById("basket-total"),
+          docId: document.getElementById("doc-id"),
+          docCoupon: document.getElementById("doc-coupon"),
+          docReceipt: document.getElementById("doc-receipt"),
+          actionBar: document.getElementById("action-bar"),
+          feedbackBox: document.getElementById("feedback-box"),
+          feedbackVerdict: document.getElementById("feedback-verdict"),
+          feedbackDelta: document.getElementById("feedback-delta"),
+          feedbackReason: document.getElementById("feedback-reason"),
+          feedbackTimer: document.getElementById("feedback-timer"),
+          btnNextNow: document.getElementById("btn-next-now"),
+          btnApprove: document.getElementById("btn-approve"),
+          btnReject: document.getElementById("btn-reject"),
+          resultScreen: document.getElementById("result-screen"),
+          resultStoreTitle: document.getElementById("result-store-title"),
+          resultSubtitle: document.getElementById("result-subtitle"),
+          resultOutcome: document.getElementById("result-outcome"),
+          resultAccuracy: document.getElementById("result-accuracy"),
+          resultWage: document.getElementById("result-wage"),
+          resultGross: document.getElementById("result-gross"),
+          resultFine: document.getElementById("result-fine"),
+          resultCumulative: document.getElementById("result-cumulative"),
+          resultNet: document.getElementById("result-net"),
+          resultNextRule: document.getElementById("result-next-rule"),
+          resultLogList: document.getElementById("result-log-list"),
+          btnNextDay: document.getElementById("btn-next-day"),
+          btnRestart: document.getElementById("btn-restart"),
+          recordBest: document.getElementById("record-best"),
+          docModal: document.getElementById("doc-modal"),
+          modalTitle: document.getElementById("modal-title"),
+          modalBody: document.getElementById("modal-body"),
+          btnCloseModal: document.getElementById("btn-close-modal")
+        };
+
+        // =========================================================
+        // Web Audio API 레트로 효과음 & 음소거 상태
+        // =========================================================
+        let audioCtx = null;
+
+        function loadMuteState() {
+          try {
+            state.muted = localStorage.getItem(MUTE_KEY) === "1";
+          } catch (e) {
+            state.muted = false;
+          }
+          updateMuteButton();
+        }
+
+        function updateMuteButton() {
+          el.btnMute.textContent = state.muted ? "소리: 끔" : "소리: 켬";
+          el.btnMute.setAttribute("aria-pressed", state.muted ? "true" : "false");
+          el.btnMute.classList.toggle("muted", state.muted);
+        }
+
+        function toggleMute() {
+          state.muted = !state.muted;
+          try {
+            localStorage.setItem(MUTE_KEY, state.muted ? "1" : "0");
+          } catch (e) {
+            // 저장 제한 시 무시
+          }
+          updateMuteButton();
+          if (!state.muted) {
+            playSfx("tick");
+          }
+        }
+
+        function playTone(ctx, freq, startOffset, duration, type, gainPeak) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const t0 = ctx.currentTime + startOffset;
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(gainPeak, t0 + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + duration + 0.02);
+        }
+
+        function playSfx(kind) {
+          if (state.muted) {
+            return;
+          }
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) {
+            return;
+          }
+          if (!audioCtx) {
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume().catch(function () {});
+          }
+
+          if (kind === "correct") {
+            playTone(audioCtx, 523.25, 0, 0.08, "triangle", 0.09);
+            playTone(audioCtx, 659.25, 0.07, 0.08, "triangle", 0.09);
+            playTone(audioCtx, 783.99, 0.14, 0.14, "triangle", 0.1);
+          } else if (kind === "wrong") {
+            playTone(audioCtx, 196.0, 0, 0.11, "sawtooth", 0.07);
+            playTone(audioCtx, 130.81, 0.1, 0.16, "sawtooth", 0.08);
+          } else if (kind === "dayClear") {
+            playTone(audioCtx, 523.25, 0, 0.09, "triangle", 0.08);
+            playTone(audioCtx, 659.25, 0.08, 0.09, "triangle", 0.08);
+            playTone(audioCtx, 783.99, 0.16, 0.09, "triangle", 0.08);
+            playTone(audioCtx, 1046.5, 0.24, 0.22, "triangle", 0.1);
+          } else if (kind === "fired") {
+            playTone(audioCtx, 220.0, 0, 0.14, "sawtooth", 0.07);
+            playTone(audioCtx, 174.61, 0.13, 0.14, "sawtooth", 0.07);
+            playTone(audioCtx, 130.81, 0.26, 0.28, "sawtooth", 0.08);
+          } else if (kind === "tick") {
+            playTone(audioCtx, 660.0, 0, 0.04, "sine", 0.04);
+          }
+        }
+
+        function triggerScreenGlow(kind) {
+          if (state.glowTimerId !== null) {
+            clearTimeout(state.glowTimerId);
+            state.glowTimerId = null;
+          }
+          el.screenGlow.className = "screen-glow " + kind;
+          if (kind === "wrong") {
+            el.appShell.classList.remove("shake");
+            void el.appShell.offsetWidth;
+            el.appShell.classList.add("shake");
+          }
+          state.glowTimerId = setTimeout(function () {
+            el.screenGlow.className = "screen-glow";
+            el.appShell.classList.remove("shake");
+          }, 560);
+        }
+
+        function formatWon(amount) {
+          return amount.toLocaleString("ko-KR") + "원";
+        }
+
+        function escapeHtml(text) {
+          const div = document.createElement("div");
+          div.textContent = text;
+          return div.innerHTML;
+        }
+
+        function createDarkFallback(title, sub) {
+          const fallback = document.createElement("div");
+          fallback.className = "dark-fallback";
+          const t = document.createElement("span");
+          t.className = "dark-fallback-title";
+          t.textContent = title;
+          const s = document.createElement("span");
+          s.className = "dark-fallback-sub";
+          s.textContent = sub;
+          fallback.appendChild(t);
+          fallback.appendChild(s);
+          return fallback;
+        }
+
+        function renderImageInto(slot, assetKey, altText, emptyTitle, emptySub) {
+          slot.innerHTML = "";
+          const src = ASSETS[assetKey];
+          if (typeof src === "string" && src.trim() !== "") {
+            const img = document.createElement("img");
+            img.src = src;
+            img.alt = altText;
+            img.addEventListener("error", function () {
+              slot.innerHTML = "";
+              slot.appendChild(createDarkFallback(emptyTitle, "불러오기 실패"));
+            });
+            slot.appendChild(img);
+          } else {
+            slot.appendChild(createDarkFallback(emptyTitle, emptySub));
+          }
+        }
+
+        function renderDayRules() {
+          const activeRules = ALL_RULES.filter(function (r) {
+            return r.dayAdded <= state.day;
+          });
+          el.rulesTitle.textContent =
+            "Day " + state.day + " 오늘의 근무 규칙 (" + activeRules.length + "개 적용)";
+          el.rulesGrid.innerHTML = activeRules
+            .map(function (r) {
+              const isNew = r.dayAdded === state.day && state.day > 1;
+              return (
+                '<div class="rule-item' + (isNew ? " is-new" : "") + '">' +
+                "<strong>" + escapeHtml(r.title) + "</strong>" +
+                "<span>" + escapeHtml(r.desc) + "</span>" +
+                "</div>"
+              );
+            })
+            .join("");
+        }
+
+        function updateTimerHud() {
+          el.hudTimer.textContent = state.remainingTime + "초";
+          const pct = Math.max(0, Math.min(100, (state.remainingTime / TIME_LIMIT_SEC) * 100));
+          el.timerFill.style.width = pct + "%";
+
+          el.hudTimer.className = "hud-stat-value";
+          el.timerFill.className = "timer-fill";
+          if (state.remainingTime <= 5) {
+            el.hudTimer.classList.add("timer-danger");
+            el.timerFill.classList.add("danger");
+          } else if (state.remainingTime <= 12) {
+            el.hudTimer.classList.add("timer-warn");
+            el.timerFill.classList.add("warn");
+          }
+        }
+
+        function stopCustomerLimitTimer() {
+          if (state.limitIntervalId !== null) {
+            clearInterval(state.limitIntervalId);
+            state.limitIntervalId = null;
+          }
+        }
+
+        function startCustomerLimitTimer() {
+          stopCustomerLimitTimer();
+          state.remainingTime = TIME_LIMIT_SEC;
+          updateTimerHud();
+
+          state.limitIntervalId = setInterval(function () {
+            if (state.locked) {
+              return;
+            }
+            state.remainingTime -= 1;
+            updateTimerHud();
+            if (state.remainingTime <= 0) {
+              stopCustomerLimitTimer();
+              handleDecision("TIMEOUT");
+            }
+          }, 1000);
+        }
+
+        function openDocModal(docKind, customer) {
+          let title = "";
+          let rows = [];
+          let photoKey = null;
+          let photoAlt = "";
+
+          if (docKind === "id" && customer.documents.idCard.submitted) {
+            const doc = customer.documents.idCard;
+            title = "신분증 상세 대조";
+            photoKey = doc.photoAssetKey;
+            photoAlt = doc.name + " 신분증 증명사진";
+            rows = [
+              { label: "신분증 형태", value: doc.form || "실물 신분증", mono: false, warn: !!doc.warnForm },
+              { label: "성명", value: doc.name, mono: false },
+              { label: "생년월일", value: doc.birth, mono: true },
+              { label: "유효기간", value: doc.expiry, mono: true },
+              { label: "사진 특징", value: doc.photoDesc, mono: false }
+            ];
+          } else if (docKind === "coupon" && customer.documents.coupon.submitted) {
+            const doc = customer.documents.coupon;
+            title = "할인 쿠폰 상세 확인";
+            rows = [
+              { label: "쿠폰명", value: doc.title, mono: false },
+              { label: "사용 조건", value: doc.condition, mono: false },
+              { label: "유효기간", value: doc.expiry, mono: true },
+              { label: "쿠폰 상태", value: doc.status, mono: false }
+            ];
+          } else if (docKind === "receipt" && customer.documents.receipt.submitted) {
+            const doc = customer.documents.receipt;
+            title = "영수증 상세 확인";
+            rows = [
+              { label: "발행 매장", value: doc.store, mono: false },
+              { label: "발행 일시", value: doc.date, mono: true },
+              { label: "거래 내역", value: doc.itemSummary, mono: false },
+              { label: "영수증 상태", value: doc.status, mono: false }
+            ];
+          } else {
+            return;
+          }
+
+          playSfx("tick");
+          el.modalTitle.textContent = title;
+          el.modalBody.innerHTML = "";
+
+          const wrapper = document.createElement("div");
+          wrapper.className = photoKey !== null ? "modal-id-layout" : "";
+
+          if (photoKey !== null) {
+            const zoomSlot = document.createElement("div");
+            zoomSlot.className = "media-slot id-zoom";
+            renderImageInto(zoomSlot, photoKey, photoAlt, "사진 없음", "어두운 카드");
+            wrapper.appendChild(zoomSlot);
+          }
+
+          const rowsWrap = document.createElement("div");
+          rowsWrap.className = "modal-rows";
+          rows.forEach(function (row) {
+            const rowEl = document.createElement("div");
+            rowEl.className = "modal-row";
+            const k = document.createElement("span");
+            k.className = "modal-key";
+            k.textContent = row.label;
+            const v = document.createElement("span");
+            v.className = "modal-val" + (row.mono ? " num" : "") + (row.warn ? " warn-val" : "");
+            v.textContent = row.value;
+            rowEl.appendChild(k);
+            rowEl.appendChild(v);
+            rowsWrap.appendChild(rowEl);
+          });
+
+          wrapper.appendChild(rowsWrap);
+          el.modalBody.appendChild(wrapper);
+
+          state.modalOpen = true;
+          el.docModal.classList.add("open");
+          el.btnCloseModal.focus();
+        }
+
+        function closeDocModal() {
+          if (!state.modalOpen) {
+            return;
+          }
+          state.modalOpen = false;
+          el.docModal.classList.remove("open");
+        }
+
+        function renderDocCard(container, docKind, title, data, rowsBuilder, emptyNote, customer) {
+          container.onclick = null;
+          container.onkeydown = null;
+          container.removeAttribute("role");
+          container.removeAttribute("tabindex");
+          container.removeAttribute("aria-label");
+
+          if (!data || !data.submitted) {
+            container.className = "doc-card empty";
+            container.innerHTML =
+              '<div class="doc-header">' +
+              '<span class="doc-type">' + escapeHtml(title) + "</span>" +
+              '<span class="doc-status">미제출</span>' +
+              "</div>" +
+              '<div class="doc-empty-note">' + escapeHtml(emptyNote) + "</div>" +
+              '<div class="doc-status" style="text-align:right">해당 서류 없음</div>';
+            return;
+          }
+
+          container.className = "doc-card clickable";
+          container.setAttribute("role", "button");
+          container.setAttribute("tabindex", "0");
+          container.setAttribute("aria-label", title + " 확대해서 보기");
+
+          const rowsHtml = rowsBuilder(data)
+            .map(function (row) {
+              return (
+                '<div class="doc-row">' +
+                '<span class="doc-key">' + escapeHtml(row.label) + "</span>" +
+                '<span class="doc-val' + (row.mono ? " num" : "") + (row.warn ? " warn-val" : "") + '">' +
+                escapeHtml(row.value) +
+                "</span>" +
+                "</div>"
+              );
+            })
+            .join("");
+
+          let topVisualHtml = "";
+          if (docKind === "id") {
+            topVisualHtml =
+              '<div class="doc-id-top">' +
+              '<div class="media-slot id-mini" id="doc-id-photo-slot"></div>' +
+              '<div class="doc-row" style="border-bottom:none;padding-bottom:0;">' +
+              '<span class="doc-key">증명사진 · 성명</span>' +
+              '<span class="doc-val">' + escapeHtml(data.name) + "</span>" +
+              "</div>" +
+              "</div>";
+          }
+
+          container.innerHTML =
+            '<div class="doc-header">' +
+            '<span class="doc-type">' + escapeHtml(title) + "</span>" +
+            '<span class="doc-status">제출됨</span>' +
+            "</div>" +
+            topVisualHtml +
+            '<div class="doc-rows">' + rowsHtml + "</div>" +
+            '<div class="doc-zoom-hint">눌러서 확대 보기</div>';
+
+          if (docKind === "id") {
+            const miniSlot = document.getElementById("doc-id-photo-slot");
+            if (miniSlot) {
+              renderImageInto(
+                miniSlot,
+                data.photoAssetKey,
+                data.name + " 증명사진",
+                "사진 없음",
+                "경로 없음"
+              );
+            }
+          }
+
+          container.onclick = function () {
+            openDocModal(docKind, customer);
+          };
+          container.onkeydown = function (event) {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              openDocModal(docKind, customer);
+            }
+          };
+        }
+
+        function updateHud() {
+          const totalInDay = state.dayQueue.length || 1;
+          const displayIdx = Math.min(state.indexInDay + 1, totalInDay);
+          el.hudDay.textContent = "Day " + state.day + " / " + MAX_DAYS;
+          el.hudProgress.textContent = displayIdx + " / " + totalInDay;
+          el.hudWage.textContent = formatWon(state.wage);
+          el.hudFine.textContent = "-" + formatWon(state.fines);
+          el.hudScore.textContent = state.correctCount + " / " + state.wrongCount;
+        }
+
+        function renderCustomer() {
+          const customer = state.dayQueue[state.indexInDay];
+          state.locked = false;
+          closeDocModal();
+
+          el.feedbackBox.className = "feedback-box";
+          el.actionBar.classList.remove("hidden");
+          el.btnApprove.disabled = false;
+          el.btnReject.disabled = false;
+
+          el.customerCounterLabel.textContent =
+            "Day " + state.day + " · 손님 #" + (state.indexInDay + 1) + " / " + state.dayQueue.length;
+          el.customerName.textContent = customer.name;
+          el.customerIntent.textContent = customer.intent;
+
+          renderImageInto(
+            el.customerPortraitSlot,
+            customer.assetKey,
+            customer.name + " 손님 모습",
+            "이미지 없음",
+            "ASSETS 미설정"
+          );
+
+          el.obsBuild.textContent = customer.observation.build;
+          el.obsHair.textContent = customer.observation.hair;
+          el.obsGlasses.textContent = customer.observation.glasses;
+          el.obsOutfit.textContent = customer.observation.outfit;
+          el.customerDialogue.textContent = '"' + customer.dialogue + '"';
+
+          el.basketList.innerHTML = customer.items
+            .map(function (item) {
+              const kindClass = item.restricted ? "item-kind" : "item-kind normal";
+              return (
+                '<li class="basket-item">' +
+                "<span>" +
+                escapeHtml(item.name) +
+                '<span class="' + kindClass + '">[' + escapeHtml(item.kind) + "]</span>" +
+                "</span>" +
+                '<span class="num">' + formatWon(item.price) + "</span>" +
+                "</li>"
+              );
+            })
+            .join("");
+          el.basketTotal.textContent = customer.totalLabel;
+
+          renderDocCard(
+            el.docId,
+            "id",
+            "신분증",
+            customer.documents.idCard,
+            function (doc) {
+              return [
+                { label: "형태", value: doc.form || "실물 신분증", mono: false, warn: !!doc.warnForm },
+                { label: "생년월일", value: doc.birth, mono: true },
+                { label: "유효기간", value: doc.expiry, mono: true },
+                { label: "사진 특징", value: doc.photoDesc, mono: false }
+              ];
+            },
+            "손님이 신분증을 제출하지 않았습니다.",
+            customer
+          );
+
+          renderDocCard(
+            el.docCoupon,
+            "coupon",
+            "할인 쿠폰",
+            customer.documents.coupon,
+            function (doc) {
+              return [
+                { label: "쿠폰명", value: doc.title, mono: false },
+                { label: "사용 조건", value: doc.condition, mono: false },
+                { label: "유효기간", value: doc.expiry, mono: true },
+                { label: "상태", value: doc.status, mono: false }
+              ];
+            },
+            "제시된 할인 쿠폰이 없습니다.",
+            customer
+          );
+
+          renderDocCard(
+            el.docReceipt,
+            "receipt",
+            "영수증",
+            customer.documents.receipt,
+            function (doc) {
+              return [
+                { label: "발행 매장", value: doc.store, mono: false },
+                { label: "발행 일시", value: doc.date, mono: true },
+                { label: "거래 내역", value: doc.itemSummary, mono: false },
+                { label: "영수증 상태", value: doc.status, mono: false }
+              ];
+            },
+            "제출된 영수증이 없습니다.",
+            customer
+          );
+
+          updateHud();
+          startCustomerLimitTimer();
+        }
+
+        function clearPendingTimers() {
+          stopCustomerLimitTimer();
+          if (state.timerId !== null) {
+            clearTimeout(state.timerId);
+            state.timerId = null;
+          }
+          if (state.countdownId !== null) {
+            clearInterval(state.countdownId);
+            state.countdownId = null;
+          }
+        }
+
+        function advanceCustomer() {
+          clearPendingTimers();
+          if (state.indexInDay + 1 < state.dayQueue.length) {
+            state.indexInDay += 1;
+            renderCustomer();
+          } else {
+            showDaySettlement();
+          }
+        }
+
+        function handleDecision(choice) {
+          if (state.locked) {
+            return;
+          }
+          state.locked = true;
+          stopCustomerLimitTimer();
+          closeDocModal();
+          el.btnApprove.disabled = true;
+          el.btnReject.disabled = true;
+          el.actionBar.classList.add("hidden");
+
+          const customer = state.dayQueue[state.indexInDay];
+          const isTimeout = choice === "TIMEOUT";
+          const isCorrect = !isTimeout && choice === customer.answer;
+          const prevWage = state.wage;
+
+          if (isCorrect) {
+            state.correctCount += 1;
+            state.wage += WAGE_UP;
+            el.feedbackBox.className = "feedback-box visible correct";
+            el.feedbackVerdict.textContent =
+              "정답! (" + (choice === "APPROVE" ? "승인" : "거절") + " 판정 적중)";
+            el.feedbackDelta.textContent =
+              "시급 +" + formatWon(WAGE_UP) + " (" + formatWon(prevWage) + " → " + formatWon(state.wage) + ")";
+            triggerScreenGlow("correct");
+            playSfx("correct");
+          } else {
+            state.wrongCount += 1;
+            state.wage = Math.max(MIN_WAGE, state.wage - WAGE_DOWN);
+            state.fines += FINE_PER_ERROR;
+            const actualWageDiff = state.wage - prevWage;
+            el.feedbackBox.className = "feedback-box visible wrong";
+            el.feedbackVerdict.textContent = isTimeout
+              ? "시간 초과! (실제 정답: " + (customer.answer === "APPROVE" ? "승인" : "거절") + ")"
+              : "오답! (실제 정답: " + (customer.answer === "APPROVE" ? "승인" : "거절") + ")";
+            el.feedbackDelta.textContent =
+              "시급 " + (actualWageDiff === 0 ? "하한 유지" : formatWon(actualWageDiff)) +
+              " · 벌금 +" + formatWon(FINE_PER_ERROR);
+            triggerScreenGlow("wrong");
+            playSfx("wrong");
+          }
+
+          el.feedbackReason.textContent = isTimeout
+            ? "제한 시간(" + TIME_LIMIT_SEC + "초) 내에 판정을 내리지 못했습니다. " + customer.reason
+            : customer.reason;
+
+          state.logs.push({
+            index: state.indexInDay + 1,
+            name: customer.name,
+            choice: choice,
+            answer: customer.answer,
+            isCorrect: isCorrect,
+            reason: el.feedbackReason.textContent
+          });
+
+          updateHud();
+
+          const isLast = state.indexInDay + 1 >= state.dayQueue.length;
+          el.btnNextNow.textContent = isLast
+            ? "Day " + state.day + " 정산 보기"
+            : "바로 다음 손님";
+
+          let remainingSec = 2;
+          el.feedbackTimer.textContent = isLast
+            ? remainingSec + "초 후 Day " + state.day + " 정산 결과를 확인합니다..."
+            : remainingSec + "초 후 다음 손님이 입장합니다...";
+
+          state.countdownId = setInterval(function () {
+            remainingSec -= 1;
+            if (remainingSec > 0) {
+              el.feedbackTimer.textContent = isLast
+                ? remainingSec + "초 후 Day " + state.day + " 정산 결과를 확인합니다..."
+                : remainingSec + "초 후 다음 손님이 입장합니다...";
+            }
+          }, 1000);
+
+          state.timerId = setTimeout(advanceCustomer, NEXT_DELAY_MS);
+        }
+
+        function saveAndReadRecord(totalNet) {
+          let record = { bestNet: null, bestWage: null, bestDay: 1 };
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+              record = JSON.parse(raw);
+            }
+          } catch (e) {
+            record = { bestNet: null, bestWage: null, bestDay: 1 };
+          }
+
+          if (record.bestNet === null || totalNet > record.bestNet) {
+            record.bestNet = totalNet;
+          }
+          if (record.bestWage === null || state.wage > record.bestWage) {
+            record.bestWage = state.wage;
+          }
+          if (state.day > (record.bestDay || 1)) {
+            record.bestDay = state.day;
+          }
+
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
+          } catch (e) {
+            // 저장 제한 시 무시
+          }
+          return record;
+        }
+
+        function showDaySettlement() {
+          clearPendingTimers();
+          closeDocModal();
+          el.playWorkspace.classList.add("hidden");
+          el.rulesPanel.classList.add("hidden");
+          el.resultScreen.classList.add("visible");
+
+          const grossPay = state.wage * SHIFT_HOURS;
+          const dayNet = grossPay - state.fines;
+          const isFired = dayNet < 0;
+          state.cumulativeNetPay += dayNet;
+
+          el.resultStoreTitle.textContent =
+            "별빛편의점 Day " + state.day + " 정산 영수증";
+          el.resultSubtitle.textContent =
+            "근무일자 2026.12.03 · Day " + state.day + " / " + MAX_DAYS + " · 야간 6시간 기준";
+
+          if (isFired) {
+            el.resultOutcome.textContent =
+              "Day " + state.day + " 정산 적자! 알바 해고 통지";
+            el.resultOutcome.className = "receipt-outcome fail";
+            playSfx("fired");
+          } else if (state.day < MAX_DAYS) {
+            el.resultOutcome.textContent =
+              "Day " + state.day + " 흑자 정산 완료! 내일 출근 확정";
+            el.resultOutcome.className = "receipt-outcome pass";
+            playSfx("dayClear");
+          } else {
+            el.resultOutcome.textContent =
+              "Day 3까지 완벽 수료! 우수 심야 알바생 달성";
+            el.resultOutcome.className = "receipt-outcome pass";
+            playSfx("dayClear");
+          }
+
+          el.resultAccuracy.textContent =
+            state.correctCount + "명 정답 / " + state.dayQueue.length + "명";
+          el.resultWage.textContent = formatWon(state.wage);
+          el.resultGross.textContent = formatWon(grossPay);
+          el.resultFine.textContent = "-" + formatWon(state.fines);
+          el.resultCumulative.textContent =
+            (state.cumulativeNetPay >= 0 ? "+" : "") + formatWon(state.cumulativeNetPay);
+          el.resultNet.textContent = (dayNet >= 0 ? "+" : "") + formatWon(dayNet);
+
+          if (!isFired && state.day < MAX_DAYS) {
+            const nextRule = ALL_RULES.find(function (r) {
+              return r.dayAdded === state.day + 1;
+            });
+            el.resultNextRule.textContent = nextRule
+              ? "다음 근무 예고 (Day " + (state.day + 1) + "): " + nextRule.title + " — " + nextRule.desc
+              : "";
+            el.resultNextRule.classList.remove("hidden");
+            el.btnNextDay.textContent = "Day " + (state.day + 1) + " 출근하기";
+            el.btnNextDay.classList.remove("hidden");
+            el.btnRestart.textContent = "Day 1부터 다시 시작";
+          } else {
+            el.resultNextRule.classList.add("hidden");
+            el.btnNextDay.classList.add("hidden");
+            el.btnRestart.textContent = "Day 1부터 다시 근무 시작하기";
+          }
+
+          el.resultLogList.innerHTML = state.logs
+            .map(function (entry) {
+              const choiceLabel =
+                entry.choice === "APPROVE"
+                  ? "승인"
+                  : entry.choice === "REJECT"
+                    ? "거절"
+                    : "시간 초과";
+              const answerLabel = entry.answer === "APPROVE" ? "승인" : "거절";
+              const statusClass = entry.isCorrect ? "log-ok" : "log-err";
+              const statusText = entry.isCorrect ? "정답" : "오답";
+
+              return (
+                '<li class="log-item">' +
+                '<div class="log-item-head">' +
+                "<span>#" + entry.index + " " + escapeHtml(entry.name) + "</span>" +
+                '<span class="' + statusClass + '">' +
+                statusText + " (선택: " + choiceLabel + " / 정답: " + answerLabel + ")" +
+                "</span>" +
+                "</div>" +
+                "<div>" + escapeHtml(entry.reason) + "</div>" +
+                "</li>"
+              );
+            })
+            .join("");
+
+          const record = saveAndReadRecord(state.cumulativeNetPay);
+          el.recordBest.textContent =
+            "최고 누적 수익: " +
+            formatWon(record.bestNet) +
+            " · 최고 시급: " +
+            formatWon(record.bestWage) +
+            " · 최고 일차: Day " +
+            record.bestDay;
+        }
+
+        function startDay(dayNumber) {
+          clearPendingTimers();
+          closeDocModal();
+          state.day = dayNumber;
+          state.dayQueue = CUSTOMERS.filter(function (c) {
+            return c.day === dayNumber;
+          });
+          state.indexInDay = 0;
+          state.fines = 0;
+          state.correctCount = 0;
+          state.wrongCount = 0;
+          state.locked = false;
+          state.logs = [];
+
+          el.resultScreen.classList.remove("visible");
+          el.playWorkspace.classList.remove("hidden");
+          el.rulesPanel.classList.remove("hidden");
+          renderDayRules();
+          renderCustomer();
+        }
+
+        function resetGame() {
+          state.wage = INITIAL_WAGE;
+          state.cumulativeNetPay = 0;
+          startDay(1);
+        }
+
+        el.btnApprove.addEventListener("click", function () {
+          handleDecision("APPROVE");
+        });
+        el.btnReject.addEventListener("click", function () {
+          handleDecision("REJECT");
+        });
+        el.btnNextNow.addEventListener("click", advanceCustomer);
+        el.btnNextDay.addEventListener("click", function () {
+          if (state.day < MAX_DAYS) {
+            startDay(state.day + 1);
+          }
+        });
+        el.btnRestart.addEventListener("click", resetGame);
+        el.btnMute.addEventListener("click", toggleMute);
+        el.btnCloseModal.addEventListener("click", closeDocModal);
+        el.docModal.addEventListener("click", function (event) {
+          if (event.target === el.docModal) {
+            closeDocModal();
+          }
+        });
+
+        document.addEventListener("keydown", function (event) {
+          if (state.modalOpen) {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeDocModal();
+            }
+            return;
+          }
+
+          if (el.resultScreen.classList.contains("visible")) {
+            return;
+          }
+          const key = event.key.toLowerCase();
+          if (!state.locked) {
+            if (key === "a" || key === "1") {
+              handleDecision("APPROVE");
+            } else if (key === "r" || key === "2") {
+              handleDecision("REJECT");
+            }
+          } else if (key === "enter" || key === " ") {
+            event.preventDefault();
+            advanceCustomer();
+          }
+        });
+
+        loadMuteState();
+        resetGame();
+      })();
+    </script>
+  </body>
+</html>

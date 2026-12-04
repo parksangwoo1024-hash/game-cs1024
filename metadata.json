@@ -1,0 +1,6 @@
+{
+  "name": "심야 편의점 진상 손님",
+  "description": "90년대 레트로 도트 감성 심야 편의점 카운터에서 손님 신분증의 모순을 찾아 승인·거절하고 시급과 벌금을 정산하는 단일 index.html 웹 게임",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
